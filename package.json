@@ -1,0 +1,56 @@
+{
+  "name": "mchose-v9-pro-hub",
+  "productName": "MCHOSE V9 Pro Hub",
+  "version": "1.0.0",
+  "description": "Painel Windows 11 Mica/Acrylic para o headset MCHOSE V9 Pro com bateria, volume, microfone, equalizador e sidetone.",
+  "main": "src/main.js",
+  "author": "Renan",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build:bridge": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe /nologo /optimize+ /target:exe /out:bridge\\MchoseBridge.exe bridge\\MchoseBridge.cs",
+    "dist": "npm run build:bridge && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.renan.mchose-v9-pro-hub",
+    "productName": "MCHOSE V9 Pro Hub",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "bridge/MchoseBridge.exe",
+        "to": "bridge/MchoseBridge.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "MCHOSE-V9-Pro-Hub-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MCHOSE V9 Pro Hub",
+      "runAfterFinish": true,
+      "language": "1046"
+    }
+  }
+}
