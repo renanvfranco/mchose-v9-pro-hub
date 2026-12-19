@@ -41,7 +41,13 @@ const els = {
   autoStartToggle: document.getElementById('autoStartToggle'),
 
   btnHide: document.getElementById('btnHide'),
-  btnClose: document.getElementById('btnClose')
+  btnClose: document.getElementById('btnClose'),
+  btnCheckUpdate: document.getElementById('btnCheckUpdate'),
+  updateBanner: document.getElementById('updateBanner'),
+  updateText: document.getElementById('updateText'),
+  updateProgressWrap: document.getElementById('updateProgressWrap'),
+  updateProgressBar: document.getElementById('updateProgressBar'),
+  btnInstallUpdate: document.getElementById('btnInstallUpdate')
 };
 
 let currentState = {};
@@ -480,17 +486,112 @@ function startMeterLoop() {
   }, 85);
 }
 
+function renderUpdateState(u) {
+  if (!els.updateBanner || !u) return;
+  const st = u.status || 'idle';
+  els.updateBanner.classList.remove('error');
+  els.btnCheckUpdate.classList.toggle('has-update', st === 'available' || st === 'downloading');
+
+  if (st === 'idle') {
+    els.updateBanner.classList.add('hidden');
+    return;
+  }
+
+  if (st === 'checking') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateText.textContent = 'Verificando atualizações...';
+    els.updateProgressWrap.classList.add('hidden');
+    els.btnInstallUpdate.disabled = true;
+    els.btnInstallUpdate.textContent = '...';
+    return;
+  }
+
+  if (st === 'up-to-date') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateText.textContent = u.message || `Atualizado (v${u.currentVersion})`;
+    els.updateProgressWrap.classList.add('hidden');
+    els.btnInstallUpdate.style.display = 'none';
+    setTimeout(() => {
+      if (els.btnInstallUpdate.style.display === 'none') {
+        els.updateBanner.classList.add('hidden');
+        els.btnInstallUpdate.style.display = '';
+      }
+    }, 3500);
+    return;
+  }
+
+  if (st === 'available') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateText.textContent = `Nova versão v${u.latestVersion} disponível`;
+    els.updateProgressWrap.classList.add('hidden');
+    els.btnInstallUpdate.style.display = '';
+    els.btnInstallUpdate.disabled = false;
+    els.btnInstallUpdate.textContent = u.assetUrl ? 'Atualizar agora' : 'Baixar';
+    return;
+  }
+
+  if (st === 'downloading') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateText.textContent = `Baixando v${u.latestVersion}... ${u.progress || 0}%`;
+    els.updateProgressWrap.classList.remove('hidden');
+    els.updateProgressBar.style.width = `${u.progress || 0}%`;
+    els.btnInstallUpdate.style.display = '';
+    els.btnInstallUpdate.disabled = true;
+    els.btnInstallUpdate.textContent = `${u.progress || 0}%`;
+    return;
+  }
+
+  if (st === 'downloaded') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateText.textContent = 'Abrindo instalador...';
+    els.updateProgressWrap.classList.remove('hidden');
+    els.updateProgressBar.style.width = '100%';
+    els.btnInstallUpdate.disabled = true;
+    els.btnInstallUpdate.textContent = 'Instalando';
+    return;
+  }
+
+  if (st === 'error') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateBanner.classList.add('error');
+    els.updateText.textContent = u.message || 'Erro ao verificar atualização';
+    els.updateProgressWrap.classList.add('hidden');
+    els.btnInstallUpdate.style.display = '';
+    els.btnInstallUpdate.disabled = false;
+    els.btnInstallUpdate.textContent = 'Tentar de novo';
+  }
+}
+
+if (els.btnCheckUpdate) {
+  els.btnCheckUpdate.addEventListener('click', () => {
+    window.mchoseApi.checkForUpdates();
+  });
+}
+
+if (els.btnInstallUpdate) {
+  els.btnInstallUpdate.addEventListener('click', () => {
+    if (els.btnInstallUpdate.textContent === 'Tentar de novo') {
+      window.mchoseApi.checkForUpdates();
+    } else {
+      window.mchoseApi.installUpdate();
+    }
+  });
+}
+
 // Bootstrap
 async function init() {
   window.mchoseApi.onStatusUpdate((st) => renderStatus(st));
   window.mchoseApi.onSettingsUpdate((cfg) => renderSettings(cfg));
+  window.mchoseApi.onUpdateState((u) => renderUpdateState(u));
 
-  const [cfg, st] = await Promise.all([
+  const [cfg, st, upd] = await Promise.all([
     window.mchoseApi.getSettings(),
-    window.mchoseApi.getStatus()
+    window.mchoseApi.getStatus(),
+    window.mchoseApi.getUpdateState()
   ]);
   if (cfg) renderSettings(cfg);
   if (st) renderStatus(st);
+  if (upd) renderUpdateState(upd);
   startMeterLoop();
 }
 

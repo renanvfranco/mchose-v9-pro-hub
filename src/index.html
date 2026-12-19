@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Setup Hub — MCHOSE • Lamzu • Epomaker</title>
+  <title>RMZ-hub</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -19,7 +19,7 @@
           </svg>
         </div>
         <div class="titlebar-text">
-          <span class="app-title">Setup Hub</span>
+          <span class="app-title">RMZ-hub</span>
           <span id="connPill" class="conn-pill offline">
             <span class="conn-dot"></span>
             <span id="connText">Verificando...</span>
@@ -28,6 +28,13 @@
       </div>
 
       <div class="titlebar-actions">
+        <button id="btnCheckUpdate" class="win-btn win-btn-update" title="Verificar atualizações" aria-label="Verificar atualizações">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </button>
         <button id="btnHide" class="win-btn" title="Minimizar para a bandeja" aria-label="Minimizar para a bandeja">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4">
             <line x1="2" y1="6" x2="10" y2="6" />
@@ -41,6 +48,17 @@
         </button>
       </div>
     </header>
+
+    <!-- Auto-Update Banner -->
+    <div id="updateBanner" class="update-banner hidden" role="status">
+      <div class="update-info">
+        <span id="updateText" class="update-text">Atualização disponível</span>
+        <div id="updateProgressWrap" class="update-progress hidden">
+          <div id="updateProgressBar" class="update-progress-bar" style="width: 0%"></div>
+        </div>
+      </div>
+      <button id="btnInstallUpdate" class="update-btn">Atualizar</button>
+    </div>
 
     <main class="content">
       <!-- Battery Hero Card -->

@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld('mchoseApi', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (partial) => ipcRenderer.invoke('settings:update', partial),
 
+  getUpdateState: () => ipcRenderer.invoke('update:getState'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+
   minimizeToTray: () => ipcRenderer.send('window:hide'),
   openMainWindow: () => ipcRenderer.send('window:openMain'),
   hidePopup: () => ipcRenderer.send('popup:hide'),
@@ -27,5 +31,10 @@ contextBridge.exposeInMainWorld('mchoseApi', {
     const listener = (_e, data) => cb(data);
     ipcRenderer.on('settings:update', listener);
     return () => ipcRenderer.removeListener('settings:update', listener);
+  },
+  onUpdateState: (cb) => {
+    const listener = (_e, data) => cb(data);
+    ipcRenderer.on('update:state', listener);
+    return () => ipcRenderer.removeListener('update:state', listener);
   }
 });

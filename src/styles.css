@@ -150,6 +150,91 @@ html, body {
   color: #ffffff;
 }
 
+.win-btn-update.has-update {
+  color: var(--accent);
+}
+
+/* Auto-Update Banner */
+.update-banner {
+  margin: 0 14px 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(96, 205, 255, 0.13);
+  border: 1px solid rgba(96, 205, 255, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.update-banner.hidden {
+  display: none;
+}
+
+.update-banner.error {
+  background: rgba(255, 123, 137, 0.14);
+  border-color: rgba(255, 123, 137, 0.35);
+}
+
+.update-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.update-text {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.update-progress {
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.update-progress.hidden {
+  display: none;
+}
+
+.update-progress-bar {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.update-btn {
+  border: none;
+  border-radius: 5px;
+  background: var(--accent);
+  color: #0b131c;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: filter 0.12s ease;
+}
+
+.update-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.update-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* Main Content */
 .content {
   flex: 1;

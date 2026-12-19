@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const { BridgeClient } = require('./bridgeClient');
 const { createBatteryTrayIcon } = require('./trayIcon');
+const { GitHubUpdater } = require('./updater');
 
 // Ensure dark Fluent theme on Windows 11 so Mica/Acrylic uses dark tint
 nativeTheme.themeSource = 'dark';
@@ -20,7 +21,9 @@ let mainWindow = null;
 let popupWindow = null;
 let tray = null;
 let bridge = null;
+let updater = null;
 let pollTimer = null;
+let updateTimer = null;
 let isQuitting = false;
 let lowBatteryNotified = false;
 let mouseLowNotified = false;
@@ -214,7 +217,7 @@ function updateTray() {
 
   const mouseText = formatPeripheralTooltip(deviceState.mouse);
   const kbText = formatPeripheralTooltip(deviceState.keyboard);
-  tray.setToolTip(`Setup Hub\nHeadset: ${batText}\nMouse: ${mouseText}\nTeclado: ${kbText}\n(Botão direito: painel rápido | Clique: abrir app)`);
+  tray.setToolTip(`RMZ-hub\nHeadset: ${batText}\nMouse: ${mouseText}\nTeclado: ${kbText}\n(Botão direito: painel rápido | Clique: abrir app)`);
 }
 
 function checkLowBatteryNotifications() {
@@ -466,6 +469,10 @@ function registerIpc() {
     return settings;
   });
 
+  ipcMain.handle('update:getState', () => (updater ? updater.getState() : { status: 'idle', currentVersion: app.getVersion() }));
+  ipcMain.handle('update:check', async () => (updater ? updater.checkForUpdates({ silent: false }) : null));
+  ipcMain.handle('update:install', async () => (updater ? updater.downloadAndInstall() : null));
+
   ipcMain.on('window:hide', () => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
   });
@@ -484,6 +491,12 @@ function registerIpc() {
   });
 }
 
+function broadcastUpdateState(st) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('update:state', st);
+  }
+}
+
 // Single-instance lock
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -494,11 +507,31 @@ if (!gotLock) {
   });
 
   app.whenReady().then(async () => {
-    app.setAppUserModelId('com.renan.mchose-v9-pro-hub');
+    app.setAppUserModelId('com.renan.rmz-hub');
     loadSettings();
 
     bridge = new BridgeClient(app);
     bridge.start();
+
+    updater = new GitHubUpdater({
+      currentVersion: app.getVersion(),
+      onStateChange: (st) => {
+        broadcastUpdateState(st);
+        if (st.status === 'available' && Notification.isSupported()) {
+          new Notification({
+            title: 'RMZ-hub — Atualização disponível',
+            body: `Versão v${st.latestVersion} pronta para instalar. Abra o RMZ-hub para atualizar.`
+          }).show();
+        }
+      },
+      onBeforeInstall: () => {
+        isQuitting = true;
+        if (pollTimer) clearInterval(pollTimer);
+        if (updateTimer) clearInterval(updateTimer);
+        if (bridge) bridge.dispose();
+        setTimeout(() => app.quit(), 400);
+      }
+    });
 
     const startHidden = process.argv.includes('--hidden');
     registerIpc();
@@ -510,11 +543,20 @@ if (!gotLock) {
     pollTimer = setInterval(() => {
       pollDeviceStatus();
     }, 5000);
+
+    // Check for updates 8s after launch and every 4 hours
+    setTimeout(() => {
+      if (updater) updater.checkForUpdates({ silent: true });
+    }, 8000);
+    updateTimer = setInterval(() => {
+      if (updater) updater.checkForUpdates({ silent: true });
+    }, 4 * 60 * 60 * 1000);
   });
 
   app.on('before-quit', () => {
     isQuitting = true;
     if (pollTimer) clearInterval(pollTimer);
+    if (updateTimer) clearInterval(updateTimer);
     if (bridge) bridge.dispose();
   });
 

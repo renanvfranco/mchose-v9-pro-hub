@@ -1,8 +1,8 @@
 {
-  "name": "mchose-v9-pro-hub",
-  "productName": "MCHOSE V9 Pro Hub",
-  "version": "1.0.0",
-  "description": "Painel Windows 11 Mica/Acrylic para o headset MCHOSE V9 Pro com bateria, volume, microfone, equalizador e sidetone.",
+  "name": "rmz-hub",
+  "productName": "RMZ-hub",
+  "version": "1.1.0",
+  "description": "Hub Windows 11 Mica/Acrylic unificado para monitorar bateria e controles do MCHOSE V9 Pro, Lamzu Atlantis e Epomaker TH80 Pro.",
   "main": "src/main.js",
   "author": "Renan",
   "license": "MIT",
@@ -16,8 +16,8 @@
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "com.renan.mchose-v9-pro-hub",
-    "productName": "MCHOSE V9 Pro Hub",
+    "appId": "com.renan.rmz-hub",
+    "productName": "RMZ-hub",
     "directories": {
       "output": "dist"
     },
@@ -32,6 +32,13 @@
         "to": "bridge/MchoseBridge.exe"
       }
     ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "renanvfranco",
+        "repo": "mchose-v9-pro-hub"
+      }
+    ],
     "win": {
       "target": [
         {
@@ -40,7 +47,7 @@
         }
       ],
       "icon": "assets/icon.ico",
-      "artifactName": "MCHOSE-V9-Pro-Hub-Setup-${version}.exe"
+      "artifactName": "RMZ-hub-Setup-${version}.exe"
     },
     "nsis": {
       "oneClick": false,
@@ -48,7 +55,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "MCHOSE V9 Pro Hub",
+      "shortcutName": "RMZ-hub",
       "runAfterFinish": true,
       "language": "1046"
     }
