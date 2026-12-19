@@ -335,6 +335,28 @@ els.btnRefresh.addEventListener('click', async () => {
   if (st) renderStatus(st);
 });
 
+async function copyDiagOnCardClick(cardEl, stateEl) {
+  try {
+    const res = await window.mchoseApi.getDiag();
+    const text = JSON.stringify(res && res.diag ? res.diag : res, null, 2);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    }
+    const prev = stateEl.textContent;
+    stateEl.textContent = 'Diag copiado!';
+    setTimeout(() => { if (stateEl.textContent === 'Diag copiado!') stateEl.textContent = prev; }, 1800);
+  } catch {}
+}
+
+if (els.mouseCard) {
+  els.mouseCard.style.cursor = 'pointer';
+  els.mouseCard.addEventListener('click', () => {
+    if (!currentState.mouse || !currentState.mouse.connected) {
+      copyDiagOnCardClick(els.mouseCard, els.mouseState);
+    }
+  });
+}
+
 // Speaker volume & mute
 els.speakerSlider.addEventListener('pointerdown', () => { draggingSpeaker = true; });
 els.speakerSlider.addEventListener('pointerup', () => { draggingSpeaker = false; });

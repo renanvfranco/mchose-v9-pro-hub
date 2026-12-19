@@ -841,6 +841,66 @@ namespace MchoseBridge
             return false;
         }
 
+        // For Windows split-collection dongles (e.g. 25A7:FA7C): Feature 0x08 on one collection, Input 0x09 on sibling
+        private static bool QuerySplitPair(HidEntry featEntry, HidEntry inEntry, out int pct, out bool charging, out int mv, out string rawHex)
+        {
+            pct = 0;
+            charging = false;
+            mv = 0;
+            rawHex = "";
+
+            IntPtr hIn = HidNative.CreateFile(
+                inEntry.Path,
+                HidNative.GENERIC_READ,
+                HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
+                IntPtr.Zero,
+                HidNative.OPEN_EXISTING,
+                HidNative.FILE_FLAG_OVERLAPPED,
+                IntPtr.Zero);
+
+            if (hIn == new IntPtr(-1)) return false;
+
+            IntPtr hFeat = HidNative.CreateFile(
+                featEntry.Path,
+                HidNative.GENERIC_READ | HidNative.GENERIC_WRITE,
+                HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
+                IntPtr.Zero,
+                HidNative.OPEN_EXISTING,
+                0,
+                IntPtr.Zero);
+
+            if (hFeat == new IntPtr(-1))
+            {
+                HidNative.CloseHandle(hIn);
+                return false;
+            }
+
+            try
+            {
+                byte[] query = BuildBatteryQuery();
+                byte[] featBuf = new byte[featEntry.FeatureLen];
+                Array.Copy(query, featBuf, 17);
+                if (!HidNative.HidD_SetFeature(hFeat, featBuf, (uint)featBuf.Length))
+                    return false;
+
+                int readLen;
+                byte[] resp = ReadInputOverlapped(hIn, inEntry.InputLen, 320, out readLen);
+                if (resp != null)
+                {
+                    rawHex = HidScanner.ToHex(resp, Math.Min(readLen, 17));
+                    if (TryParseBattery(resp, readLen, out pct, out charging, out mv))
+                        return true;
+                }
+            }
+            catch { }
+            finally
+            {
+                HidNative.CloseHandle(hFeat);
+                HidNative.CloseHandle(hIn);
+            }
+            return false;
+        }
+
         public PeripheralStatus Read()
         {
             var st = new PeripheralStatus();
@@ -896,7 +956,46 @@ namespace MchoseBridge
                 }
             }
 
-            // Mouse receiver present, but mouse did not answer (asleep)
+            // Fallback: try split Feature 0x08 -> sibling Input 0x09 on same VID:PID (25A7:FA7C)
+            var featEntries = new List<HidEntry>();
+            var inEntries = new List<HidEntry>();
+            foreach (var e in entries)
+            {
+                if (e.UsagePage >= 0xFF00 && e.FeatureLen >= 17) featEntries.Add(e);
+                if (e.UsagePage >= 0xFF00 && e.InputLen >= 17) inEntries.Add(e);
+            }
+            foreach (var fe in featEntries)
+            {
+                foreach (var ie in inEntries)
+                {
+                    if (fe.Path == ie.Path || fe.VidPid != ie.VidPid) continue;
+                    int pct, mv;
+                    bool chg;
+                    string raw;
+                    if (QuerySplitPair(fe, ie, out pct, out chg, out mv, out raw))
+                    {
+                        st.Connected = true;
+                        st.Sleeping = false;
+                        st.Battery = pct;
+                        st.Charging = chg || fe.VidPid.EndsWith(":FA7B") || fe.VidPid.EndsWith(":F50F");
+                        st.VoltageMv = mv;
+                        st.VidPid = fe.VidPid;
+                        st.RawHex = raw;
+
+                        _hasCache = true;
+                        _lastBattery = st.Battery;
+                        _lastCharging = st.Charging;
+                        _lastVoltageMv = st.VoltageMv;
+                        _lastVidPid = st.VidPid;
+                        return st;
+                    }
+                    if (string.IsNullOrEmpty(st.RawHex) && !string.IsNullOrEmpty(raw))
+                    {
+                        st.RawHex = raw;
+                    }
+                }
+            }
+
             if (_hasCache)
             {
                 st.Connected = true;
