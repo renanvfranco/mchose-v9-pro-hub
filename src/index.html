@@ -12,18 +12,16 @@
     <header class="titlebar">
       <div class="titlebar-left">
         <div class="app-badge" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
-            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/>
-            <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
           </svg>
         </div>
         <div class="titlebar-text">
           <span class="app-title">RMZ-hub</span>
-          <span id="connPill" class="conn-pill offline">
-            <span class="conn-dot"></span>
-            <span id="connText">Verificando...</span>
-          </span>
+          <span class="hint-text">Arraste os cards para ordenar</span>
         </div>
       </div>
 
@@ -61,226 +59,184 @@
     </div>
 
     <main class="content">
-      <!-- Battery Hero Card -->
-      <section class="card hero-card">
-        <div class="hero-top">
-          <div>
-            <div class="card-kicker">MCHOSE V9 Pro • Headset</div>
-            <div class="battery-row">
-              <span id="batteryPercent" class="battery-value">--%</span>
-              <span id="batteryStateTag" class="state-tag">Aguardando</span>
-            </div>
-          </div>
-          <div class="battery-graphic" aria-hidden="true">
-            <div class="bat-body">
-              <div id="batFill" class="bat-fill" style="width: 0%"></div>
-            </div>
-            <div class="bat-cap"></div>
-          </div>
-        </div>
+      <!-- Equal-weight 3-Column Device Tiles Grid (Drag & Drop to reorder) -->
+      <section id="deviceGrid" class="device-grid" aria-label="Seus dispositivos sem fio">
+        <!-- Populated & ordered dynamically by renderer.js -->
+      </section>
 
-        <div class="progress-track">
-          <div id="batteryBar" class="progress-fill" style="width: 0%"></div>
-        </div>
+      <!-- Divider matching Windows 11 Quick Settings -->
+      <div id="widgetsDivider" class="qs-divider"></div>
 
-        <div class="hero-meta">
-          <span id="fwInfo" class="meta-text">Dongle 2.4 GHz</span>
-          <button id="btnRefresh" class="ghost-btn" title="Atualizar todos os dispositivos agora">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/>
-              <path d="M21 3v5h-5"/>
+      <!-- Pinned MCHOSE Quick-Settings Widgets -->
+      <section id="widgetsStack" class="widgets-stack" aria-label="Widgets fixados">
+        <!-- Volume Widget (Windows 11 Quick Settings slider row) -->
+        <div id="widgetVolume" class="qs-widget qs-slider-row" data-widget="volume">
+          <button id="btnSpeakerMute" class="qs-icon-btn" title="Silenciar ou ativar alto-falante" aria-label="Silenciar alto-falante">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
             </svg>
-            <span>Atualizar</span>
           </button>
+          <input id="speakerSlider" class="qs-slider" type="range" min="0" max="100" value="50" />
+          <span id="speakerVal" class="qs-val">--%</span>
+          <button class="widget-unpin" data-unpin="volume" title="Ocultar widget Volume">×</button>
         </div>
-      </section>
 
-      <!-- Peripherals Battery Strip (Mouse + Keyboard) -->
-      <section class="peripherals-grid" aria-label="Outros periféricos sem fio">
-        <article id="mouseCard" class="card peripheral-card">
-          <div class="periph-top">
-            <div class="periph-id">
-              <div class="periph-icon" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="6" y="3" width="12" height="18" rx="6"/>
-                  <line x1="12" y1="7" x2="12" y2="11"/>
-                </svg>
-              </div>
-              <div class="periph-meta">
-                <span class="periph-name">Lamzu Atlantis</span>
-                <span id="mouseState" class="periph-state">Buscando...</span>
-              </div>
-            </div>
-            <span id="mousePct" class="periph-pct">--%</span>
-          </div>
-          <div class="progress-track thin">
-            <div id="mouseBar" class="progress-fill" style="width: 0%"></div>
-          </div>
-        </article>
-
-        <article id="kbCard" class="card peripheral-card">
-          <div class="periph-top">
-            <div class="periph-id">
-              <div class="periph-icon" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="6" width="20" height="12" rx="2"/>
-                  <line x1="6" y1="10" x2="6.01" y2="10"/>
-                  <line x1="10" y1="10" x2="10.01" y2="10"/>
-                  <line x1="14" y1="10" x2="14.01" y2="10"/>
-                  <line x1="18" y1="10" x2="18.01" y2="10"/>
-                  <line x1="8" y1="14" x2="16" y2="14"/>
-                </svg>
-              </div>
-              <div class="periph-meta">
-                <span class="periph-name">Epomaker TH80 Pro</span>
-                <span id="kbState" class="periph-state">Buscando...</span>
-              </div>
-            </div>
-            <span id="kbPct" class="periph-pct">--%</span>
-          </div>
-          <div class="progress-track thin">
-            <div id="kbBar" class="progress-fill" style="width: 0%"></div>
-          </div>
-        </article>
-      </section>
-
-      <!-- Speaker Volume Card -->
-      <section class="card">
-        <div class="control-header">
-          <div class="control-label">
-            <button id="btnSpeakerMute" class="icon-toggle" title="Silenciar ou ativar alto-falante" aria-label="Silenciar alto-falante">
-              <svg id="iconSpeaker" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-              </svg>
-            </button>
-            <div>
-              <div class="card-title">Volume do Fone</div>
-              <div class="card-sub">Alto-falantes (MCHOSE V9 PRO)</div>
-            </div>
-          </div>
-          <span id="speakerVal" class="value-readout">--%</span>
-        </div>
-        <input id="speakerSlider" class="fluent-slider" type="range" min="0" max="100" value="50" />
-      </section>
-
-      <!-- Microphone & Live VU Meter Card -->
-      <section class="card">
-        <div class="control-header">
-          <div class="control-label">
-            <button id="btnMicMute" class="icon-toggle" title="Silenciar ou ativar microfone" aria-label="Silenciar microfone">
-              <svg id="iconMic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Mic Widget -->
+        <div id="widgetMic" class="qs-widget qs-card" data-widget="mic">
+          <div class="qs-row-tight">
+            <button id="btnMicMute" class="qs-icon-btn" title="Silenciar ou ativar microfone" aria-label="Silenciar microfone">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
                 <line x1="12" y1="19" x2="12" y2="22"/>
               </svg>
             </button>
-            <div>
-              <div class="card-title">Microfone</div>
-              <div class="card-sub">Ganho de entrada e nível ao vivo</div>
+            <input id="micSlider" class="qs-slider" type="range" min="0" max="100" value="80" />
+            <span id="micVal" class="qs-val">--%</span>
+            <button class="widget-unpin" data-unpin="mic" title="Ocultar widget Microfone">×</button>
+          </div>
+          <div class="vu-row">
+            <span class="vu-label">Entrada</span>
+            <div class="vu-track">
+              <div id="micVuFill" class="vu-fill" style="width: 0%"></div>
             </div>
           </div>
-          <span id="micVal" class="value-readout">--%</span>
         </div>
-        <input id="micSlider" class="fluent-slider" type="range" min="0" max="100" value="80" />
-        <div class="vu-row">
-          <span class="vu-label">Entrada</span>
-          <div class="vu-track">
-            <div id="micVuFill" class="vu-fill" style="width: 0%"></div>
-          </div>
-        </div>
-      </section>
 
-      <!-- Sidetone Card -->
-      <section class="card">
-        <div class="control-header">
-          <div class="control-label">
-            <div class="icon-static" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M2 10v3"/>
-                <path d="M6 6v11"/>
-                <path d="M10 3v18"/>
-                <path d="M14 8v7"/>
-                <path d="M18 5v13"/>
-                <path d="M22 10v3"/>
-              </svg>
+        <!-- Sidetone Widget -->
+        <div id="widgetSidetone" class="qs-widget qs-card" data-widget="sidetone">
+          <div class="qs-card-head">
+            <div class="qs-card-title-group">
+              <span class="qs-card-title">Sidetone</span>
+              <span id="sidetoneSub" class="qs-card-sub">Desativado</span>
             </div>
-            <div>
-              <div class="card-title">Sidetone (Retorno de Voz)</div>
-              <div id="sidetoneSub" class="card-sub">Desativado</div>
+            <div class="qs-card-actions">
+              <span id="sidetoneVal" class="qs-val small">75%</span>
+              <label class="fluent-switch compact" title="Ativar ou desativar Sidetone">
+                <input id="sidetoneToggle" type="checkbox" />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </label>
+              <button class="widget-unpin" data-unpin="sidetone" title="Ocultar widget Sidetone">×</button>
             </div>
           </div>
-          <label class="fluent-switch" title="Ativar ou desativar Sidetone">
-            <input id="sidetoneToggle" type="checkbox" />
-            <span class="switch-track"><span class="switch-thumb"></span></span>
-          </label>
-        </div>
-
-        <div id="sidetoneControls" class="sidetone-body">
-          <div class="slider-meta">
-            <span class="mini-label">Nível do retorno</span>
-            <span id="sidetoneVal" class="value-readout small">75%</span>
-          </div>
-          <input id="sidetoneSlider" class="fluent-slider" type="range" min="0" max="150" value="75" />
-
-          <div class="inline-option">
-            <span class="mini-label">Filtro de graves (80 Hz — reduz ruído de sopro)</span>
-            <label class="fluent-switch compact">
-              <input id="sidetoneHpToggle" type="checkbox" checked />
-              <span class="switch-track"><span class="switch-thumb"></span></span>
+          <div id="sidetoneControls" class="sidetone-body">
+            <input id="sidetoneSlider" class="qs-slider" type="range" min="0" max="150" value="75" />
+            <label class="inline-option">
+              <span class="mini-label">Filtro passa-alta (80 Hz)</span>
+              <span class="fluent-switch compact">
+                <input id="sidetoneHpToggle" type="checkbox" checked />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </span>
             </label>
           </div>
         </div>
-      </section>
 
-      <!-- Hardware Equalizer Card -->
-      <section class="card">
-        <div class="control-header tight">
-          <div class="control-label">
-            <div class="icon-static" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="4" y1="21" x2="4" y2="14"/>
-                <line x1="4" y1="10" x2="4" y2="3"/>
-                <line x1="12" y1="21" x2="12" y2="12"/>
-                <line x1="12" y1="8" x2="12" y2="3"/>
-                <line x1="20" y1="21" x2="20" y2="16"/>
-                <line x1="20" y1="12" x2="20" y2="3"/>
-                <line x1="2" y1="14" x2="6" y2="14"/>
-                <line x1="10" y1="8" x2="14" y2="8"/>
-                <line x1="18" y1="16" x2="22" y2="16"/>
-              </svg>
-            </div>
-            <div>
-              <div class="card-title">Equalizador Hardware</div>
-              <div class="card-sub">Perfis DSP do receptor 2.4 GHz</div>
-            </div>
+        <!-- Hardware EQ Widget -->
+        <div id="widgetEq" class="qs-widget qs-card" data-widget="eq">
+          <div class="qs-card-head">
+            <span class="qs-card-title">Equalizador DSP (2.4 GHz)</span>
+            <button class="widget-unpin" data-unpin="eq" title="Ocultar widget Equalizador">×</button>
+          </div>
+          <div class="segmented" role="group" aria-label="Modo de equalizador">
+            <button class="seg-btn" data-eq="0">Jogo 1</button>
+            <button class="seg-btn" data-eq="1">Jogo 2</button>
+            <button class="seg-btn" data-eq="2">Música</button>
           </div>
         </div>
 
-        <div class="segmented" role="group" aria-label="Modo de equalizador">
-          <button class="seg-btn" data-eq="0">Jogo 1</button>
-          <button class="seg-btn" data-eq="1">Jogo 2</button>
-          <button class="seg-btn" data-eq="2">Música</button>
+        <!-- Empty state when all widgets hidden -->
+        <div id="widgetsEmpty" class="widgets-empty hidden">
+          <span>Nenhum widget fixado. Clique em ⚙ abaixo para adicionar.</span>
         </div>
       </section>
     </main>
 
-    <!-- Compact Settings Footer -->
-    <footer class="footer-bar">
-      <div class="material-group" role="group" aria-label="Material da janela">
-        <button class="mat-btn" data-mat="mica">Mica</button>
-        <button class="mat-btn" data-mat="acrylic">Acrylic</button>
-        <button class="mat-btn" data-mat="tabbed">Mica Alt</button>
+    <!-- Customize / Widgets Drawer (toggled by footer gear icon) -->
+    <aside id="settingsDrawer" class="settings-drawer hidden" aria-label="Personalizar RMZ-hub">
+      <div class="drawer-head">
+        <span class="drawer-title">Personalizar &amp; Widgets</span>
+        <button id="btnCloseDrawer" class="win-btn" title="Fechar" aria-label="Fechar">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4">
+            <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
+            <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
+          </svg>
+        </button>
       </div>
 
-      <label class="autostart-label" title="Iniciar silenciosamente na bandeja junto com o Windows">
-        <span>Iniciar com Windows</span>
-        <span class="fluent-switch compact">
-          <input id="autoStartToggle" type="checkbox" />
-          <span class="switch-track"><span class="switch-thumb"></span></span>
-        </span>
-      </label>
+      <div class="drawer-section">
+        <div class="drawer-label">Widgets fixados (MCHOSE V9 Pro)</div>
+        <div class="drawer-toggles">
+          <label class="drawer-toggle-row">
+            <span>Volume do Fone</span>
+            <span class="fluent-switch compact"><input id="wToggleVolume" type="checkbox" checked /><span class="switch-track"><span class="switch-thumb"></span></span></span>
+          </label>
+          <label class="drawer-toggle-row">
+            <span>Microfone &amp; VU</span>
+            <span class="fluent-switch compact"><input id="wToggleMic" type="checkbox" checked /><span class="switch-track"><span class="switch-thumb"></span></span></span>
+          </label>
+          <label class="drawer-toggle-row">
+            <span>Sidetone (Retorno)</span>
+            <span class="fluent-switch compact"><input id="wToggleSidetone" type="checkbox" checked /><span class="switch-track"><span class="switch-thumb"></span></span></span>
+          </label>
+          <label class="drawer-toggle-row">
+            <span>Equalizador DSP</span>
+            <span class="fluent-switch compact"><input id="wToggleEq" type="checkbox" checked /><span class="switch-track"><span class="switch-thumb"></span></span></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-label">Ordem dos dispositivos</div>
+        <div id="orderList" class="order-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-label">Bateria no ícone da bandeja</div>
+        <div class="segmented" role="group" aria-label="Dispositivo da bandeja">
+          <button class="tray-dev-btn" data-tray="headset">MCHOSE</button>
+          <button class="tray-dev-btn" data-tray="mouse">Lamzu</button>
+          <button class="tray-dev-btn" data-tray="keyboard">TH80 Pro</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-label">Material da janela</div>
+        <div class="segmented" role="group" aria-label="Material da janela">
+          <button class="mat-btn" data-mat="mica">Mica</button>
+          <button class="mat-btn" data-mat="acrylic">Acrylic</button>
+          <button class="mat-btn" data-mat="tabbed">Mica Alt</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <label class="drawer-toggle-row">
+          <span>Iniciar com o Windows</span>
+          <span class="fluent-switch compact"><input id="autoStartToggle" type="checkbox" /><span class="switch-track"><span class="switch-thumb"></span></span></span>
+        </label>
+      </div>
+    </aside>
+
+    <!-- Windows 11 Quick Settings Footer Bar -->
+    <footer class="footer-bar">
+      <div class="footer-left">
+        <button id="btnRefresh" class="footer-pill-btn" title="Atualizar baterias agora">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/>
+            <path d="M21 3v5h-5"/>
+          </svg>
+          <span>Atualizar</span>
+        </button>
+        <span class="version-label">v1.2.0</span>
+      </div>
+
+      <button id="btnOpenSettings" class="footer-icon-btn" title="Personalizar layout e widgets" aria-label="Personalizar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        </svg>
+      </button>
     </footer>
   </div>
 

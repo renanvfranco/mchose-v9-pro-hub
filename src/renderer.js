@@ -1,24 +1,35 @@
-// MCHOSE V9 Pro Hub — Renderer UI + Low-Latency WebAudio Sidetone Engine
+// RMZ-hub v1.2.0 — Windows 11 Quick Settings UI + Drag & Drop + Pinnable Widgets + Low-Latency Sidetone
+
+const DEVICE_META = {
+  headset: {
+    id: 'headset',
+    name: 'MCHOSE V9 Pro',
+    role: 'Headset',
+    img: '../assets/device-mchose-v9-pro.jpg'
+  },
+  mouse: {
+    id: 'mouse',
+    name: 'Lamzu Atlantis',
+    role: 'Mouse',
+    img: '../assets/device-lamzu-atlantis.jpg'
+  },
+  keyboard: {
+    id: 'keyboard',
+    name: 'Epomaker TH80 Pro',
+    role: 'Teclado',
+    img: '../assets/device-th80-pro.jpg'
+  }
+};
 
 const els = {
-  connPill: document.getElementById('connPill'),
-  connText: document.getElementById('connText'),
-  batteryPercent: document.getElementById('batteryPercent'),
-  batteryStateTag: document.getElementById('batteryStateTag'),
-  batFill: document.getElementById('batFill'),
-  batteryBar: document.getElementById('batteryBar'),
-  fwInfo: document.getElementById('fwInfo'),
-  btnRefresh: document.getElementById('btnRefresh'),
+  deviceGrid: document.getElementById('deviceGrid'),
+  widgetsDivider: document.getElementById('widgetsDivider'),
+  widgetsEmpty: document.getElementById('widgetsEmpty'),
 
-  mouseCard: document.getElementById('mouseCard'),
-  mousePct: document.getElementById('mousePct'),
-  mouseState: document.getElementById('mouseState'),
-  mouseBar: document.getElementById('mouseBar'),
-
-  kbCard: document.getElementById('kbCard'),
-  kbPct: document.getElementById('kbPct'),
-  kbState: document.getElementById('kbState'),
-  kbBar: document.getElementById('kbBar'),
+  widgetVolume: document.getElementById('widgetVolume'),
+  widgetMic: document.getElementById('widgetMic'),
+  widgetSidetone: document.getElementById('widgetSidetone'),
+  widgetEq: document.getElementById('widgetEq'),
 
   btnSpeakerMute: document.getElementById('btnSpeakerMute'),
   speakerVal: document.getElementById('speakerVal'),
@@ -38,7 +49,20 @@ const els = {
 
   eqButtons: Array.from(document.querySelectorAll('.seg-btn')),
   matButtons: Array.from(document.querySelectorAll('.mat-btn')),
+  trayButtons: Array.from(document.querySelectorAll('.tray-dev-btn')),
+  unpinButtons: Array.from(document.querySelectorAll('.widget-unpin')),
+
+  wToggleVolume: document.getElementById('wToggleVolume'),
+  wToggleMic: document.getElementById('wToggleMic'),
+  wToggleSidetone: document.getElementById('wToggleSidetone'),
+  wToggleEq: document.getElementById('wToggleEq'),
+  orderList: document.getElementById('orderList'),
+
+  settingsDrawer: document.getElementById('settingsDrawer'),
+  btnOpenSettings: document.getElementById('btnOpenSettings'),
+  btnCloseDrawer: document.getElementById('btnCloseDrawer'),
   autoStartToggle: document.getElementById('autoStartToggle'),
+  btnRefresh: document.getElementById('btnRefresh'),
 
   btnHide: document.getElementById('btnHide'),
   btnClose: document.getElementById('btnClose'),
@@ -56,11 +80,21 @@ let currentSettings = {
   sidetoneEnabled: false,
   sidetoneGain: 75,
   sidetoneHighPass: true,
-  autoStart: false
+  autoStart: false,
+  deviceOrder: ['headset', 'mouse', 'keyboard'],
+  trayDevice: 'headset',
+  widgets: {
+    volume: true,
+    mic: true,
+    sidetone: true,
+    eq: true
+  }
 };
 
 let draggingSpeaker = false;
 let draggingMic = false;
+let draggedDeviceId = null;
+const tileEls = {};
 
 // --- Low-Latency WebAudio Sidetone Engine ---
 class SidetoneEngine {
@@ -78,12 +112,8 @@ class SidetoneEngine {
 
   async findMchoseDevices() {
     const devices = await navigator.mediaDevices.enumerateDevices();
-    const mic = devices.find(
-      (d) => d.kind === 'audioinput' && d.label.toLowerCase().includes('mchose')
-    );
-    const spk = devices.find(
-      (d) => d.kind === 'audiooutput' && d.label.toLowerCase().includes('mchose')
-    );
+    const mic = devices.find((d) => d.kind === 'audioinput' && d.label.toLowerCase().includes('mchose'));
+    const spk = devices.find((d) => d.kind === 'audiooutput' && d.label.toLowerCase().includes('mchose'));
     return {
       micId: mic ? mic.deviceId : undefined,
       spkId: spk ? spk.deviceId : undefined
@@ -99,7 +129,6 @@ class SidetoneEngine {
     }
 
     try {
-      // Request initial mic access so device labels are populated
       const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
       probe.getTracks().forEach((t) => t.stop());
 
@@ -119,11 +148,7 @@ class SidetoneEngine {
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
 
       if (spkId && typeof this.ctx.setSinkId === 'function') {
-        try {
-          await this.ctx.setSinkId(spkId);
-        } catch (err) {
-          console.warn('[Sidetone] setSinkId fallback to default:', err);
-        }
+        try { await this.ctx.setSinkId(spkId); } catch {}
       }
 
       this.source = this.ctx.createMediaStreamSource(this.stream);
@@ -138,13 +163,10 @@ class SidetoneEngine {
 
       this.active = true;
       this.applyParams();
-      els.sidetoneSub.textContent = this.micMuted
-        ? 'Ativo (pausado — microfone mudo)'
-        : 'Ativo • Baixa latência';
     } catch (err) {
       console.error('[Sidetone] Failed to start:', err);
       this.stop();
-      els.sidetoneSub.textContent = 'Erro ao iniciar microfone';
+      if (els.sidetoneSub) els.sidetoneSub.textContent = 'Erro no microfone';
     }
   }
 
@@ -153,9 +175,9 @@ class SidetoneEngine {
     const targetGain = this.micMuted ? 0 : Math.max(0, Math.min(2.0, this.gainPercent / 100));
     this.gainNode.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.015);
     this.hpFilter.frequency.setTargetAtTime(this.highPass ? 80 : 10, this.ctx.currentTime, 0.02);
-    els.sidetoneSub.textContent = this.micMuted
-      ? 'Ativo (pausado — microfone mudo)'
-      : 'Ativo • Baixa latência';
+    if (els.sidetoneSub) {
+      els.sidetoneSub.textContent = this.micMuted ? 'Pausado (mudo)' : 'Ativo • Baixa latência';
+    }
   }
 
   setMicMuted(muted) {
@@ -169,121 +191,242 @@ class SidetoneEngine {
     try { if (this.source) this.source.disconnect(); } catch {}
     try { if (this.hpFilter) this.hpFilter.disconnect(); } catch {}
     try { if (this.gainNode) this.gainNode.disconnect(); } catch {}
-    if (this.stream) {
-      this.stream.getTracks().forEach((t) => t.stop());
-    }
-    if (this.ctx) {
-      this.ctx.close().catch(() => {});
-    }
+    if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
+    if (this.ctx) this.ctx.close().catch(() => {});
     this.ctx = null;
     this.stream = null;
     this.source = null;
     this.hpFilter = null;
     this.gainNode = null;
-    els.sidetoneSub.textContent = 'Desativado';
+    if (els.sidetoneSub) els.sidetoneSub.textContent = 'Desativado';
   }
 }
 
 const sidetone = new SidetoneEngine();
 
-// --- UI Helpers ---
+// --- Helpers ---
 function updateSliderFill(slider, value, max = 100) {
+  if (!slider) return;
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
-  slider.style.background = `linear-gradient(90deg, #60cdff 0%, #60cdff ${pct}%, rgba(255,255,255,0.16) ${pct}%, rgba(255,255,255,0.16) 100%)`;
+  slider.style.background = `linear-gradient(90deg, #4cc2ff 0%, #4cc2ff ${pct}%, rgba(255,255,255,0.2) ${pct}%, rgba(255,255,255,0.2) 100%)`;
 }
 
-function getBatteryColor(battery, state) {
-  if (state === 3) return '#60cdff';
+function getBatteryColor(battery, charging) {
+  if (charging) return '#4cc2ff';
   if (battery <= 20) return '#ff7b89';
   if (battery <= 45) return '#fce100';
   return '#6ccb5f';
 }
 
-function formatStateLabel(state, connected) {
-  if (!connected) return 'Desconectado';
-  switch (state) {
-    case 3: return 'Carregando';
-    case 4: return 'Carga completa';
-    case 26: return 'Em espera';
-    default: return 'Em uso';
+function getDeviceSnapshot(id, st) {
+  if (id === 'headset') {
+    const online = !!st.connected && st.batteryState !== 26;
+    const sleeping = !!st.connected && st.batteryState === 26;
+    const charging = st.batteryState === 3;
+    const full = st.batteryState === 4;
+    const fw = [st.fwDongle, st.fwHeadset].filter(Boolean).join(' • ');
+    return {
+      present: !!st.donglePresent,
+      connected: !!st.connected,
+      online,
+      sleeping,
+      charging,
+      battery: online ? Math.max(0, Math.min(100, st.battery || 0)) : 0,
+      badge: charging ? 'Carregando' : (full ? '100%' : (online ? '2.4 GHz' : (sleeping ? 'Espera' : 'Offline'))),
+      sub: online ? (fw || 'Headset • 2.4 GHz') : (st.donglePresent ? 'Headset desligado' : 'Desconectado')
+    };
   }
+
+  const p = (id === 'mouse' ? st.mouse : st.keyboard) || {};
+  const online = !!p.connected && !p.sleeping;
+  const subParts = [DEVICE_META[id].role];
+  if (p.voltageMv > 0 && online) subParts.push(`${(p.voltageMv / 1000).toFixed(2)}V`);
+  else if (p.vidPid) subParts.push(p.vidPid);
+  return {
+    present: !!p.present,
+    connected: !!p.connected,
+    online,
+    sleeping: !!p.sleeping || (!!p.present && !p.connected),
+    charging: !!p.charging,
+    battery: p.connected ? Math.max(0, Math.min(100, p.battery || 0)) : 0,
+    badge: p.charging ? 'Carregando' : (online ? '2.4 GHz' : (p.present ? 'Espera' : 'Offline')),
+    sub: subParts.join(' • ')
+  };
 }
 
-function renderPeripheral(cardEl, pctEl, stateEl, barEl, data) {
-  if (!cardEl || !pctEl || !stateEl || !barEl) return;
-  const p = data || {};
-  const present = !!p.present;
-  const connected = !!p.connected;
-  const sleeping = !!p.sleeping;
-  const charging = !!p.charging;
+// --- Build & Reorder Device Tiles ---
+function createDeviceTile(id) {
+  const meta = DEVICE_META[id];
+  const tile = document.createElement('article');
+  tile.className = 'device-tile offline';
+  tile.dataset.device = id;
+  tile.draggable = true;
 
-  cardEl.classList.toggle('sleeping', !connected || sleeping);
+  tile.innerHTML = `
+    <div class="tile-photo-box">
+      <img src="${meta.img}" alt="${meta.name}" />
+      <div class="tile-badge"><span class="tile-dot"></span><span class="badge-text">Buscando</span></div>
+      <div class="tile-pct-pill">--%</div>
+      <div class="tile-bar"><div class="tile-bar-fill"></div></div>
+    </div>
+    <div class="tile-caption">
+      <div class="tile-name">${meta.name}</div>
+      <div class="tile-sub">${meta.role}</div>
+    </div>
+  `;
 
-  if (connected) {
-    const bat = Math.max(0, Math.min(100, p.battery || 0));
-    const col = getBatteryColor(bat, charging ? 3 : 2);
-    pctEl.textContent = `${bat}%`;
-    barEl.style.width = `${bat}%`;
-    barEl.style.background = col;
-    if (charging) {
-      stateEl.textContent = 'Carregando';
-    } else if (sleeping) {
-      stateEl.textContent = 'Em espera';
-    } else {
-      stateEl.textContent = p.voltageMv > 0 ? `2.4 GHz • ${(p.voltageMv / 1000).toFixed(2)}V` : '2.4 GHz';
+  tile.addEventListener('dragstart', (e) => {
+    draggedDeviceId = id;
+    tile.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', id); } catch {}
+  });
+
+  tile.addEventListener('dragend', () => {
+    draggedDeviceId = null;
+    tile.classList.remove('dragging');
+    Object.values(tileEls).forEach((el) => el.classList.remove('drag-over'));
+  });
+
+  tile.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    if (draggedDeviceId && draggedDeviceId !== id) {
+      tile.classList.add('drag-over');
     }
-    cardEl.title = p.vidPid ? `VID:PID ${p.vidPid}` : '';
-  } else {
-    pctEl.textContent = '--%';
-    barEl.style.width = '0%';
-    stateEl.textContent = present ? 'Em espera' : 'Offline';
-    cardEl.title = p.vidPid ? `VID:PID ${p.vidPid}` : '';
+  });
+
+  tile.addEventListener('dragleave', () => {
+    tile.classList.remove('drag-over');
+  });
+
+  tile.addEventListener('drop', (e) => {
+    e.preventDefault();
+    tile.classList.remove('drag-over');
+    const src = draggedDeviceId || (e.dataTransfer ? e.dataTransfer.getData('text/plain') : '');
+    if (!src || src === id) return;
+
+    const order = [...(currentSettings.deviceOrder || ['headset', 'mouse', 'keyboard'])];
+    const fromIdx = order.indexOf(src);
+    const toIdx = order.indexOf(id);
+    if (fromIdx < 0 || toIdx < 0) return;
+
+    order.splice(fromIdx, 1);
+    order.splice(toIdx, 0, src);
+    currentSettings.deviceOrder = order;
+    applyDeviceOrder(order);
+    renderOrderList(order);
+    window.mchoseApi.updateSettings({ deviceOrder: order });
+  });
+
+  // Click offline mouse/keyboard card to copy diagnostics to clipboard
+  if (id === 'mouse' || id === 'keyboard') {
+    tile.addEventListener('click', async () => {
+      const snap = getDeviceSnapshot(id, currentState);
+      if (snap.connected) return;
+      try {
+        const res = await window.mchoseApi.getDiag();
+        const text = JSON.stringify(res && res.diag ? res.diag : res, null, 2);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        }
+        const badgeText = tile.querySelector('.badge-text');
+        if (badgeText) {
+          const prev = badgeText.textContent;
+          badgeText.textContent = 'Diag copiado!';
+          setTimeout(() => { if (badgeText.textContent === 'Diag copiado!') badgeText.textContent = prev; }, 1600);
+        }
+      } catch {}
+    });
   }
+
+  return tile;
+}
+
+function applyDeviceOrder(order) {
+  const safeOrder = Array.isArray(order) && order.length === 3
+    ? order
+    : ['headset', 'mouse', 'keyboard'];
+
+  safeOrder.forEach((id) => {
+    if (!DEVICE_META[id]) return;
+    if (!tileEls[id]) {
+      tileEls[id] = createDeviceTile(id);
+    }
+    els.deviceGrid.appendChild(tileEls[id]);
+  });
+}
+
+function renderOrderList(order) {
+  if (!els.orderList) return;
+  els.orderList.innerHTML = '';
+  order.forEach((id, idx) => {
+    const row = document.createElement('div');
+    row.className = 'order-item';
+    row.innerHTML = `
+      <span>${idx + 1}. ${DEVICE_META[id].name}</span>
+      <div class="order-btns">
+        <button class="order-btn" data-dir="-1" ${idx === 0 ? 'disabled' : ''}>←</button>
+        <button class="order-btn" data-dir="1" ${idx === order.length - 1 ? 'disabled' : ''}>→</button>
+      </div>
+    `;
+    row.querySelectorAll('.order-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dir = Number(btn.dataset.dir);
+        const next = [...order];
+        const target = idx + dir;
+        if (target < 0 || target >= next.length) return;
+        const tmp = next[idx];
+        next[idx] = next[target];
+        next[target] = tmp;
+        currentSettings.deviceOrder = next;
+        applyDeviceOrder(next);
+        renderOrderList(next);
+        window.mchoseApi.updateSettings({ deviceOrder: next });
+      });
+    });
+    els.orderList.appendChild(row);
+  });
+}
+
+function renderTiles(st) {
+  ['headset', 'mouse', 'keyboard'].forEach((id) => {
+    const tile = tileEls[id];
+    if (!tile) return;
+    const snap = getDeviceSnapshot(id, st);
+
+    tile.classList.remove('online', 'charging', 'sleeping', 'offline');
+    if (snap.charging) tile.classList.add('charging');
+    else if (snap.online) tile.classList.add('online');
+    else if (snap.sleeping) tile.classList.add('sleeping');
+    else tile.classList.add('offline');
+
+    const badgeEl = tile.querySelector('.tile-badge');
+    badgeEl.classList.remove('online', 'charging');
+    if (snap.charging) badgeEl.classList.add('charging');
+    else if (snap.online) badgeEl.classList.add('online');
+    tile.querySelector('.badge-text').textContent = snap.badge;
+
+    const pctEl = tile.querySelector('.tile-pct-pill');
+    const barEl = tile.querySelector('.tile-bar-fill');
+    if (snap.connected && (snap.online || snap.sleeping)) {
+      pctEl.textContent = `${snap.battery}%`;
+      barEl.style.width = `${snap.battery}%`;
+      barEl.style.background = getBatteryColor(snap.battery, snap.charging);
+    } else {
+      pctEl.textContent = '--%';
+      barEl.style.width = '0%';
+    }
+
+    tile.querySelector('.tile-sub').textContent = snap.sub;
+  });
 }
 
 function renderStatus(st) {
   currentState = { ...currentState, ...st };
+  renderTiles(currentState);
 
-  const online = !!st.connected && st.batteryState !== 26;
-  const standby = !!st.connected && st.batteryState === 26;
+  const hsOnline = !!st.connected && st.batteryState !== 26;
 
-  els.connPill.classList.remove('online', 'standby', 'offline');
-  if (online) {
-    els.connPill.classList.add('online');
-    els.connText.textContent = '2.4 GHz';
-  } else if (standby) {
-    els.connPill.classList.add('standby');
-    els.connText.textContent = 'Em espera';
-  } else {
-    els.connPill.classList.add('offline');
-    els.connText.textContent = st.donglePresent ? 'Headset desligado' : 'Desconectado';
-  }
-
-  if (online) {
-    const bat = Math.max(0, Math.min(100, st.battery || 0));
-    const col = getBatteryColor(bat, st.batteryState);
-    els.batteryPercent.textContent = `${bat}%`;
-    els.batteryStateTag.textContent = formatStateLabel(st.batteryState, true);
-    els.batFill.style.width = `${bat}%`;
-    els.batFill.style.background = col;
-    els.batteryBar.style.width = `${bat}%`;
-    els.batteryBar.style.background = col;
-  } else {
-    els.batteryPercent.textContent = '--%';
-    els.batteryStateTag.textContent = formatStateLabel(st.batteryState, st.connected);
-    els.batFill.style.width = '0%';
-    els.batteryBar.style.width = '0%';
-  }
-
-  const fwParts = [];
-  if (st.fwDongle) fwParts.push(`Dongle ${st.fwDongle}`);
-  if (st.fwHeadset) fwParts.push(`Fone ${st.fwHeadset}`);
-  els.fwInfo.textContent = fwParts.length ? fwParts.join(' • ') : 'Receptor 2.4 GHz (VID 291D)';
-
-  renderPeripheral(els.mouseCard, els.mousePct, els.mouseState, els.mouseBar, st.mouse);
-  renderPeripheral(els.kbCard, els.kbPct, els.kbState, els.kbBar, st.keyboard);
-
-  // Speaker
   if (!draggingSpeaker && typeof st.speakerVolume === 'number') {
     els.speakerSlider.value = st.speakerVolume;
     updateSliderFill(els.speakerSlider, st.speakerVolume, 100);
@@ -291,7 +434,6 @@ function renderStatus(st) {
   }
   els.btnSpeakerMute.classList.toggle('muted', !!st.speakerMuted);
 
-  // Mic
   if (!draggingMic && typeof st.micVolume === 'number') {
     els.micSlider.value = st.micVolume;
     updateSliderFill(els.micSlider, st.micVolume, 100);
@@ -300,16 +442,41 @@ function renderStatus(st) {
   els.btnMicMute.classList.toggle('muted', !!st.micMuted);
   sidetone.setMicMuted(!!st.micMuted);
 
-  // Hardware EQ buttons
   els.eqButtons.forEach((btn) => {
     const mode = Number(btn.dataset.eq);
-    btn.classList.toggle('active', online && st.eqMode === mode);
-    btn.disabled = !online;
+    btn.classList.toggle('active', hsOnline && st.eqMode === mode);
+    btn.disabled = !hsOnline;
   });
 }
 
+function applyWidgetVisibility(w) {
+  const map = [
+    ['volume', els.widgetVolume, els.wToggleVolume],
+    ['mic', els.widgetMic, els.wToggleMic],
+    ['sidetone', els.widgetSidetone, els.wToggleSidetone],
+    ['eq', els.widgetEq, els.wToggleEq]
+  ];
+  let visibleCount = 0;
+  map.forEach(([key, el, toggle]) => {
+    const show = w[key] !== false;
+    if (el) el.classList.toggle('hidden', !show);
+    if (toggle) toggle.checked = show;
+    if (show) visibleCount++;
+  });
+  els.widgetsEmpty.classList.toggle('hidden', visibleCount > 0);
+}
+
 function renderSettings(cfg) {
-  currentSettings = { ...currentSettings, ...cfg };
+  currentSettings = {
+    ...currentSettings,
+    ...cfg,
+    deviceOrder: Array.isArray(cfg.deviceOrder) ? cfg.deviceOrder : currentSettings.deviceOrder,
+    widgets: { ...currentSettings.widgets, ...(cfg.widgets || {}) }
+  };
+
+  applyDeviceOrder(currentSettings.deviceOrder);
+  renderOrderList(currentSettings.deviceOrder);
+  applyWidgetVisibility(currentSettings.widgets);
 
   els.sidetoneToggle.checked = !!currentSettings.sidetoneEnabled;
   els.sidetoneSlider.value = currentSettings.sidetoneGain;
@@ -317,14 +484,16 @@ function renderSettings(cfg) {
   updateSliderFill(els.sidetoneSlider, currentSettings.sidetoneGain, 150);
   els.sidetoneHpToggle.checked = !!currentSettings.sidetoneHighPass;
   els.sidetoneControls.classList.toggle('dimmed', !currentSettings.sidetoneEnabled);
-
   els.autoStartToggle.checked = !!currentSettings.autoStart;
 
   els.matButtons.forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.mat === currentSettings.backdropMaterial);
   });
 
-  // Sync live Sidetone WebAudio engine
+  els.trayButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tray === currentSettings.trayDevice);
+  });
+
   if (currentSettings.sidetoneEnabled) {
     sidetone.start(currentSettings.sidetoneGain, currentSettings.sidetoneHighPass);
   } else {
@@ -341,29 +510,38 @@ els.btnRefresh.addEventListener('click', async () => {
   if (st) renderStatus(st);
 });
 
-async function copyDiagOnCardClick(cardEl, stateEl) {
-  try {
-    const res = await window.mchoseApi.getDiag();
-    const text = JSON.stringify(res && res.diag ? res.diag : res, null, 2);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    }
-    const prev = stateEl.textContent;
-    stateEl.textContent = 'Diag copiado!';
-    setTimeout(() => { if (stateEl.textContent === 'Diag copiado!') stateEl.textContent = prev; }, 1800);
-  } catch {}
-}
+els.btnOpenSettings.addEventListener('click', () => {
+  const willOpen = els.settingsDrawer.classList.contains('hidden');
+  els.settingsDrawer.classList.toggle('hidden', !willOpen);
+  els.btnOpenSettings.classList.toggle('active', willOpen);
+});
 
-if (els.mouseCard) {
-  els.mouseCard.style.cursor = 'pointer';
-  els.mouseCard.addEventListener('click', () => {
-    if (!currentState.mouse || !currentState.mouse.connected) {
-      copyDiagOnCardClick(els.mouseCard, els.mouseState);
-    }
+els.btnCloseDrawer.addEventListener('click', () => {
+  els.settingsDrawer.classList.add('hidden');
+  els.btnOpenSettings.classList.remove('active');
+});
+
+// Widget pin/unpin buttons & drawer toggles
+els.unpinButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.unpin;
+    window.mchoseApi.updateSettings({ widgets: { [key]: false } });
   });
-}
+});
 
-// Speaker volume & mute
+[
+  ['volume', els.wToggleVolume],
+  ['mic', els.wToggleMic],
+  ['sidetone', els.wToggleSidetone],
+  ['eq', els.wToggleEq]
+].forEach(([key, toggle]) => {
+  if (!toggle) return;
+  toggle.addEventListener('change', () => {
+    window.mchoseApi.updateSettings({ widgets: { [key]: toggle.checked } });
+  });
+});
+
+// Speaker
 els.speakerSlider.addEventListener('pointerdown', () => { draggingSpeaker = true; });
 els.speakerSlider.addEventListener('pointerup', () => { draggingSpeaker = false; });
 els.speakerSlider.addEventListener('input', (e) => {
@@ -386,7 +564,7 @@ els.btnSpeakerMute.addEventListener('click', async () => {
   await window.mchoseApi.setSpeakerMute(next);
 });
 
-// Mic volume & mute
+// Mic
 els.micSlider.addEventListener('pointerdown', () => { draggingMic = true; });
 els.micSlider.addEventListener('pointerup', () => { draggingMic = false; });
 els.micSlider.addEventListener('input', (e) => {
@@ -420,53 +598,131 @@ els.sidetoneSlider.addEventListener('input', (e) => {
   const val = Number(e.target.value);
   els.sidetoneVal.textContent = `${val}%`;
   updateSliderFill(els.sidetoneSlider, val, 150);
-  sidetone.gainPercent = val;
-  sidetone.applyParams();
-});
-
-els.sidetoneSlider.addEventListener('change', (e) => {
-  window.mchoseApi.updateSettings({ sidetoneGain: Number(e.target.value) });
+  window.mchoseApi.updateSettings({ sidetoneGain: val });
 });
 
 els.sidetoneHpToggle.addEventListener('change', (e) => {
   window.mchoseApi.updateSettings({ sidetoneHighPass: e.target.checked });
 });
 
-// Hardware EQ
+// EQ
 els.eqButtons.forEach((btn) => {
   btn.addEventListener('click', async () => {
     const mode = Number(btn.dataset.eq);
     els.eqButtons.forEach((b) => b.classList.toggle('active', b === btn));
-    const res = await window.mchoseApi.setEq(mode);
-    if (res && res.ok) {
-      currentState.eqMode = res.eqMode;
-    }
+    await window.mchoseApi.setEq(mode);
   });
 });
 
-// Backdrop Material
+// Tray device picker
+els.trayButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    window.mchoseApi.updateSettings({ trayDevice: btn.dataset.tray });
+  });
+});
+
+// Backdrop material & autostart
 els.matButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     window.mchoseApi.updateSettings({ backdropMaterial: btn.dataset.mat });
   });
 });
 
-// AutoStart
 els.autoStartToggle.addEventListener('change', (e) => {
   window.mchoseApi.updateSettings({ autoStart: e.target.checked });
 });
 
-// Fast VU meter + Windows volume sync loop (only while window is visible)
+// Auto-Updater UI
+function renderUpdateState(u) {
+  if (!els.updateBanner || !u) return;
+  const st = u.status || 'idle';
+  els.updateBanner.classList.remove('error');
+  els.btnCheckUpdate.classList.toggle('has-update', st === 'available' || st === 'downloading');
+
+  if (st === 'idle') {
+    els.updateBanner.classList.add('hidden');
+    return;
+  }
+  if (st === 'checking') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateText.textContent = 'Verificando atualizações...';
+    els.updateProgressWrap.classList.add('hidden');
+    els.btnInstallUpdate.style.display = '';
+    els.btnInstallUpdate.disabled = true;
+    els.btnInstallUpdate.textContent = '...';
+    return;
+  }
+  if (st === 'up-to-date') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateText.textContent = u.message || `Atualizado (v${u.currentVersion})`;
+    els.updateProgressWrap.classList.add('hidden');
+    els.btnInstallUpdate.style.display = 'none';
+    setTimeout(() => {
+      if (els.btnInstallUpdate.style.display === 'none') {
+        els.updateBanner.classList.add('hidden');
+        els.btnInstallUpdate.style.display = '';
+      }
+    }, 3500);
+    return;
+  }
+  if (st === 'available') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateText.textContent = `Nova versão v${u.latestVersion} disponível`;
+    els.updateProgressWrap.classList.add('hidden');
+    els.btnInstallUpdate.style.display = '';
+    els.btnInstallUpdate.disabled = false;
+    els.btnInstallUpdate.textContent = u.assetUrl ? 'Atualizar agora' : 'Baixar';
+    return;
+  }
+  if (st === 'downloading') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateText.textContent = `Baixando v${u.latestVersion}... ${u.progress || 0}%`;
+    els.updateProgressWrap.classList.remove('hidden');
+    els.updateProgressBar.style.width = `${u.progress || 0}%`;
+    els.btnInstallUpdate.style.display = '';
+    els.btnInstallUpdate.disabled = true;
+    els.btnInstallUpdate.textContent = `${u.progress || 0}%`;
+    return;
+  }
+  if (st === 'downloaded') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateText.textContent = 'Abrindo instalador...';
+    els.updateProgressWrap.classList.remove('hidden');
+    els.updateProgressBar.style.width = '100%';
+    els.btnInstallUpdate.disabled = true;
+    els.btnInstallUpdate.textContent = 'Instalando';
+    return;
+  }
+  if (st === 'error') {
+    els.updateBanner.classList.remove('hidden');
+    els.updateBanner.classList.add('error');
+    els.updateText.textContent = u.message || 'Erro ao verificar atualização';
+    els.updateProgressWrap.classList.add('hidden');
+    els.btnInstallUpdate.style.display = '';
+    els.btnInstallUpdate.disabled = false;
+    els.btnInstallUpdate.textContent = 'Tentar de novo';
+  }
+}
+
+els.btnCheckUpdate.addEventListener('click', () => window.mchoseApi.checkForUpdates());
+els.btnInstallUpdate.addEventListener('click', () => {
+  if (els.btnInstallUpdate.textContent === 'Tentar de novo') {
+    window.mchoseApi.checkForUpdates();
+  } else {
+    window.mchoseApi.installUpdate();
+  }
+});
+
+// Live VU Meter Loop
 let meterTimer = null;
 function startMeterLoop() {
-  if (meterTimer) return;
+  if (meterTimer) clearInterval(meterTimer);
   meterTimer = setInterval(async () => {
-    if (document.hidden) return;
+    if (document.hidden || currentSettings.widgets.mic === false) return;
     const m = await window.mchoseApi.getMeter();
     if (m && m.ok) {
-      const peakPct = Math.min(100, Math.round((m.micPeak || 0) * 140));
-      els.micVuFill.style.width = m.micMuted ? '0%' : `${peakPct}%`;
-
+      const pct = m.micMuted ? 0 : Math.min(100, Math.round((m.micPeak || 0) * 140));
+      els.micVuFill.style.width = `${pct}%`;
       if (!draggingSpeaker && typeof m.speakerVolume === 'number') {
         els.speakerSlider.value = m.speakerVolume;
         updateSliderFill(els.speakerSlider, m.speakerVolume, 100);
@@ -484,98 +740,6 @@ function startMeterLoop() {
       }
     }
   }, 85);
-}
-
-function renderUpdateState(u) {
-  if (!els.updateBanner || !u) return;
-  const st = u.status || 'idle';
-  els.updateBanner.classList.remove('error');
-  els.btnCheckUpdate.classList.toggle('has-update', st === 'available' || st === 'downloading');
-
-  if (st === 'idle') {
-    els.updateBanner.classList.add('hidden');
-    return;
-  }
-
-  if (st === 'checking') {
-    els.updateBanner.classList.remove('hidden');
-    els.updateText.textContent = 'Verificando atualizações...';
-    els.updateProgressWrap.classList.add('hidden');
-    els.btnInstallUpdate.disabled = true;
-    els.btnInstallUpdate.textContent = '...';
-    return;
-  }
-
-  if (st === 'up-to-date') {
-    els.updateBanner.classList.remove('hidden');
-    els.updateText.textContent = u.message || `Atualizado (v${u.currentVersion})`;
-    els.updateProgressWrap.classList.add('hidden');
-    els.btnInstallUpdate.style.display = 'none';
-    setTimeout(() => {
-      if (els.btnInstallUpdate.style.display === 'none') {
-        els.updateBanner.classList.add('hidden');
-        els.btnInstallUpdate.style.display = '';
-      }
-    }, 3500);
-    return;
-  }
-
-  if (st === 'available') {
-    els.updateBanner.classList.remove('hidden');
-    els.updateText.textContent = `Nova versão v${u.latestVersion} disponível`;
-    els.updateProgressWrap.classList.add('hidden');
-    els.btnInstallUpdate.style.display = '';
-    els.btnInstallUpdate.disabled = false;
-    els.btnInstallUpdate.textContent = u.assetUrl ? 'Atualizar agora' : 'Baixar';
-    return;
-  }
-
-  if (st === 'downloading') {
-    els.updateBanner.classList.remove('hidden');
-    els.updateText.textContent = `Baixando v${u.latestVersion}... ${u.progress || 0}%`;
-    els.updateProgressWrap.classList.remove('hidden');
-    els.updateProgressBar.style.width = `${u.progress || 0}%`;
-    els.btnInstallUpdate.style.display = '';
-    els.btnInstallUpdate.disabled = true;
-    els.btnInstallUpdate.textContent = `${u.progress || 0}%`;
-    return;
-  }
-
-  if (st === 'downloaded') {
-    els.updateBanner.classList.remove('hidden');
-    els.updateText.textContent = 'Abrindo instalador...';
-    els.updateProgressWrap.classList.remove('hidden');
-    els.updateProgressBar.style.width = '100%';
-    els.btnInstallUpdate.disabled = true;
-    els.btnInstallUpdate.textContent = 'Instalando';
-    return;
-  }
-
-  if (st === 'error') {
-    els.updateBanner.classList.remove('hidden');
-    els.updateBanner.classList.add('error');
-    els.updateText.textContent = u.message || 'Erro ao verificar atualização';
-    els.updateProgressWrap.classList.add('hidden');
-    els.btnInstallUpdate.style.display = '';
-    els.btnInstallUpdate.disabled = false;
-    els.btnInstallUpdate.textContent = 'Tentar de novo';
-  }
-}
-
-if (els.btnCheckUpdate) {
-  els.btnCheckUpdate.addEventListener('click', () => {
-    window.mchoseApi.checkForUpdates();
-  });
-}
-
-if (els.btnInstallUpdate) {
-  els.btnInstallUpdate.addEventListener('click', () => {
-    if (els.btnInstallUpdate.textContent === 'Tentar de novo') {
-      window.mchoseApi.checkForUpdates();
-    } else {
-      window.mchoseApi.installUpdate();
-    }
-  });
 }
 
 // Bootstrap

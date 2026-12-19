@@ -14,7 +14,15 @@ const DEFAULT_SETTINGS = {
   sidetoneGain: 75, // 0..150 (%)
   sidetoneHighPass: true,
   lowBatteryNotify: true,
-  autoStart: false
+  autoStart: false,
+  deviceOrder: ['headset', 'mouse', 'keyboard'],
+  trayDevice: 'headset', // 'headset' | 'mouse' | 'keyboard'
+  widgets: {
+    volume: true,
+    mic: true,
+    sidetone: true,
+    eq: true
+  }
 };
 
 let mainWindow = null;
@@ -69,12 +77,30 @@ function getSettingsPath() {
   return path.join(app.getPath('userData'), 'settings.json');
 }
 
+function normalizeOrder(order) {
+  const valid = ['headset', 'mouse', 'keyboard'];
+  if (!Array.isArray(order)) return [...valid];
+  const seen = order.filter((k) => valid.includes(k));
+  valid.forEach((k) => { if (!seen.includes(k)) seen.push(k); });
+  return seen;
+}
+
 function loadSettings() {
   try {
     const raw = fs.readFileSync(getSettingsPath(), 'utf8');
-    settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      deviceOrder: normalizeOrder(parsed.deviceOrder),
+      widgets: { ...DEFAULT_SETTINGS.widgets, ...(parsed.widgets || {}) }
+    };
   } catch {
-    settings = { ...DEFAULT_SETTINGS };
+    settings = {
+      ...DEFAULT_SETTINGS,
+      deviceOrder: [...DEFAULT_SETTINGS.deviceOrder],
+      widgets: { ...DEFAULT_SETTINGS.widgets }
+    };
   }
   try {
     const login = app.getLoginItemSettings({ args: ['--hidden'] });
@@ -204,11 +230,27 @@ function formatPeripheralTooltip(p) {
 function updateTray() {
   if (!tray) return;
 
-  const icon = createBatteryTrayIcon({
+  let iconData = {
     connected: deviceState.connected,
     battery: deviceState.battery,
     batteryState: deviceState.batteryState
-  });
+  };
+
+  if (settings.trayDevice === 'mouse' && deviceState.mouse) {
+    iconData = {
+      connected: !!deviceState.mouse.connected,
+      battery: deviceState.mouse.battery || 0,
+      batteryState: deviceState.mouse.charging ? 3 : (deviceState.mouse.sleeping ? 26 : 2)
+    };
+  } else if (settings.trayDevice === 'keyboard' && deviceState.keyboard) {
+    iconData = {
+      connected: !!deviceState.keyboard.connected,
+      battery: deviceState.keyboard.battery || 0,
+      batteryState: deviceState.keyboard.charging ? 3 : (deviceState.keyboard.sleeping ? 26 : 2)
+    };
+  }
+
+  const icon = createBatteryTrayIcon(iconData);
   tray.setImage(icon);
 
   const batText = deviceState.connected && deviceState.batteryState !== 26
@@ -286,8 +328,8 @@ async function pollDeviceStatus(force = false) {
 
 function createMainWindow(startHidden) {
   mainWindow = new BrowserWindow({
-    width: 520,
-    height: 750,
+    width: 540,
+    height: 688,
     center: true,
     resizable: false,
     maximizable: false,
@@ -333,7 +375,7 @@ function createMainWindow(startHidden) {
 function createPopupWindow() {
   popupWindow = new BrowserWindow({
     width: 300,
-    height: 316,
+    height: 336,
     resizable: false,
     maximizable: false,
     minimizable: false,
@@ -463,7 +505,19 @@ function registerIpc() {
     if (typeof partial.backdropMaterial === 'string') {
       applyBackdropMaterial(partial.backdropMaterial);
     }
-    settings = { ...settings, ...partial };
+    const nextWidgets = partial.widgets
+      ? { ...settings.widgets, ...partial.widgets }
+      : settings.widgets;
+    const nextOrder = partial.deviceOrder
+      ? normalizeOrder(partial.deviceOrder)
+      : settings.deviceOrder;
+
+    settings = {
+      ...settings,
+      ...partial,
+      widgets: nextWidgets,
+      deviceOrder: nextOrder
+    };
     saveSettings();
     broadcastSettings();
     return settings;

@@ -4,7 +4,8 @@ Aplicativo nativo estilo **Windows 11 Mica / Acrylic** para monitorar a bateria 
 
 ## Recursos
 
-- **Visual Windows 11 Fluent:** suporte a **Mica**, **Acrylic** e **Mica Alt** alternáveis em tempo real.
+- **Visual Windows 11 Quick Settings:** 3 cards iguais com fotos dos seus periféricos (**MCHOSE V9 Pro White**, **Lamzu Atlantis White/Blue** e **Epomaker TH80 Pro Black**), suporte a **Mica**, **Acrylic** e **Mica Alt**.
+- **Layout & Widgets personalizáveis:** arraste qualquer card para mudar a ordem dos dispositivos, fixe/oculte cada widget do MCHOSE (*Volume*, *Microfone*, *Sidetone*, *Equalizador*) pelo botão **×** ou pelo menu **⚙**, e escolha qual bateria aparece no ícone da bandeja.
 - **Bateria unificada (2.4 GHz via USB HID):**
   - **MCHOSE V9 Pro** (`291D:385D`, HID `0xFF90`): porcentagem, status e alerta de bateria baixa (< 20%).
   - **Lamzu Atlantis OG** (`25A7:FA7C` / `FA7B`, e compatíveis CompX `3554:F5xx`): porcentagem, status de carregamento e tensão (mV).
@@ -15,15 +16,15 @@ Aplicativo nativo estilo **Windows 11 Mica / Acrylic** para monitorar a bateria 
 - **Áudio WASAPI nativo:** controle de volume/mudo dos alto-falantes, ganho/mudo do microfone e medidor de entrada (VU meter) em tempo real.
 - **Sidetone (Retorno de Voz) de baixa latência:** ganho ajustável (0%–150%), filtro passa-alta de 80 Hz para reduzir ruído de sopro e sincronização automática com o mudo do microfone.
 - **Bandeja do Sistema minimalista:**
-  - Ícone transparente mostrando apenas a porcentagem da bateria do headset + barrinha fina de status.
-  - Hover com a bateria dos **3 dispositivos** (Headset, Mouse e Teclado).
-  - **Botão direito:** abre um **Toast Flyout** compacto em Mica/Acrylic acima da barra de tarefas com as 3 baterias, volume, microfone, sidetone e EQ.
+  - Ícone transparente mostrando a porcentagem do dispositivo escolhido (*MCHOSE*, *Lamzu* ou *TH80 Pro*).
+  - Hover com a bateria dos **3 dispositivos**.
+  - **Botão direito:** abre o **Toast Flyout** em estilo Quick Settings com as 3 baterias (com fotos) e os widgets fixados.
   - **Clique esquerdo:** abre o painel principal centralizado na tela.
 - **Iniciar com o Windows:** opção integrada para iniciar silenciosamente na bandeja (`--hidden`).
 
 ## Instalação
 
-Baixe o instalador `RMZ-hub-Setup-1.1.0.exe` na aba **[Releases](../../releases)**.
+Baixe o instalador `RMZ-hub-Setup-1.2.0.exe` na aba **[Releases](../../releases)**.
 
 ## Compilar a partir do código-fonte (Windows 11)
 

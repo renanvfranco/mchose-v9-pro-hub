@@ -1,21 +1,24 @@
 :root {
   --text-primary: rgba(255, 255, 255, 0.96);
   --text-secondary: rgba(255, 255, 255, 0.66);
-  --text-tertiary: rgba(255, 255, 255, 0.45);
+  --text-tertiary: rgba(255, 255, 255, 0.44);
 
-  --card-bg: rgba(36, 37, 42, 0.54);
-  --card-bg-hover: rgba(46, 48, 55, 0.62);
-  --card-border: rgba(255, 255, 255, 0.08);
-  --card-border-top: rgba(255, 255, 255, 0.13);
+  --surface-bg: rgba(26, 27, 31, 0.66);
+  --tile-bg: rgba(45, 46, 52, 0.66);
+  --tile-bg-hover: rgba(56, 58, 66, 0.78);
+  --tile-border: rgba(255, 255, 255, 0.08);
+  --tile-border-top: rgba(255, 255, 255, 0.13);
 
-  --accent: #60cdff;
-  --accent-dim: rgba(96, 205, 255, 0.16);
+  --accent: #4cc2ff;
+  --accent-dim: rgba(76, 194, 255, 0.16);
+  --accent-border: rgba(76, 194, 255, 0.48);
   --green: #6ccb5f;
   --amber: #fce100;
   --red: #ff7b89;
 
+  --radius-tile: 12px;
   --radius-card: 10px;
-  --radius-ctrl: 6px;
+  --radius-pill: 99px;
 }
 
 * {
@@ -37,12 +40,13 @@ html, body {
 }
 
 .app-shell {
+  position: relative;
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  background: rgba(18, 19, 24, 0.22);
+  background: var(--surface-bg);
 }
 
 /* Titlebar */
@@ -67,7 +71,7 @@ html, body {
   height: 26px;
   border-radius: 7px;
   background: var(--accent-dim);
-  border: 1px solid rgba(96, 205, 255, 0.28);
+  border: 1px solid rgba(76, 194, 255, 0.34);
   color: var(--accent);
   display: flex;
   align-items: center;
@@ -76,47 +80,20 @@ html, body {
 
 .titlebar-text {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 9px;
 }
 
 .app-title {
   font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
 
-.conn-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 99px;
+.hint-text {
   font-size: 11px;
-  font-weight: 500;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary);
-}
-
-.conn-pill.online {
-  background: rgba(108, 203, 95, 0.14);
-  border-color: rgba(108, 203, 95, 0.3);
-  color: #9be890;
-}
-
-.conn-pill.standby {
-  background: rgba(252, 225, 0, 0.12);
-  border-color: rgba(252, 225, 0, 0.26);
-  color: #fde972;
-}
-
-.conn-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+  color: var(--text-tertiary);
 }
 
 .titlebar-actions {
@@ -130,7 +107,7 @@ html, body {
   width: 34px;
   height: 28px;
   border: none;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
   display: flex;
@@ -156,11 +133,11 @@ html, body {
 
 /* Auto-Update Banner */
 .update-banner {
-  margin: 0 14px 6px;
+  margin: 0 14px 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: rgba(96, 205, 255, 0.13);
-  border: 1px solid rgba(96, 205, 255, 0.34);
+  background: rgba(76, 194, 255, 0.14);
+  border: 1px solid rgba(76, 194, 255, 0.36);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -168,8 +145,9 @@ html, body {
   flex-shrink: 0;
 }
 
-.update-banner.hidden {
-  display: none;
+.update-banner.hidden,
+.hidden {
+  display: none !important;
 }
 
 .update-banner.error {
@@ -188,7 +166,6 @@ html, body {
 .update-text {
   font-size: 11.5px;
   font-weight: 500;
-  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -202,10 +179,6 @@ html, body {
   overflow: hidden;
 }
 
-.update-progress.hidden {
-  display: none;
-}
-
 .update-progress-bar {
   height: 100%;
   background: var(--accent);
@@ -214,16 +187,15 @@ html, body {
 
 .update-btn {
   border: none;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--accent);
-  color: #0b131c;
+  color: #09131d;
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 600;
   padding: 4px 10px;
   cursor: pointer;
   flex-shrink: 0;
-  transition: filter 0.12s ease;
 }
 
 .update-btn:hover:not(:disabled) {
@@ -241,330 +213,349 @@ html, body {
   padding: 4px 14px 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   overflow-y: auto;
 }
 
-.card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-top-color: var(--card-border-top);
-  border-radius: var(--radius-card);
-  padding: 12px 14px;
+/* 3-Column Equal Device Tiles Grid (Win11 Quick Settings Style) */
+.device-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.device-tile {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
+  cursor: grab;
+  transition: transform 0.14s ease, opacity 0.14s ease;
 }
 
-/* Hero Battery Card */
-.hero-card {
-  padding: 14px 16px 12px;
-  gap: 10px;
+.device-tile:active {
+  cursor: grabbing;
 }
 
-.hero-top {
-  display: flex;
+.device-tile.dragging {
+  opacity: 0.45;
+  transform: scale(0.96);
+}
+
+.device-tile.drag-over .tile-photo-box {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(76, 194, 255, 0.35);
+}
+
+.tile-photo-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-tile);
+  background: #1f2024;
+  border: 1px solid var(--tile-border);
+  border-top-color: var(--tile-border-top);
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.device-tile:hover .tile-photo-box {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.device-tile.online .tile-photo-box {
+  border-color: rgba(76, 194, 255, 0.28);
+}
+
+.device-tile.charging .tile-photo-box {
+  border-color: var(--accent);
+  box-shadow: 0 0 18px rgba(76, 194, 255, 0.22);
+}
+
+.device-tile.sleeping .tile-photo-box {
+  opacity: 0.65;
+}
+
+.device-tile.offline .tile-photo-box img {
+  opacity: 0.42;
+  filter: grayscale(0.5);
+}
+
+.tile-photo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+/* Status chip overlay in top-left corner */
+.tile-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-}
-
-.card-kicker {
-  font-size: 11px;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(18, 19, 24, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 10px;
   font-weight: 500;
   color: var(--text-secondary);
-  margin-bottom: 2px;
 }
 
-.battery-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
+.tile-badge.online {
+  color: #a9f09f;
+  border-color: rgba(108, 203, 95, 0.32);
 }
 
-.battery-value {
-  font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
-  font-size: 30px;
+.tile-badge.charging {
+  background: rgba(76, 194, 255, 0.88);
+  border-color: rgba(76, 194, 255, 1);
+  color: #09131d;
   font-weight: 600;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
 }
 
-.state-tag {
+.tile-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Percentage pill overlay in bottom-right corner */
+.tile-pct-pill {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(18, 19, 24, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.tile-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tile-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--green);
+  transition: width 0.3s ease, background 0.25s ease;
+}
+
+.tile-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1px;
+}
+
+.tile-name {
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
-.battery-graphic {
+.tile-sub {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+}
+
+/* Quick Settings Divider */
+.qs-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 2px 0;
+}
+
+/* Widgets Stack */
+.widgets-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.qs-widget {
+  position: relative;
+}
+
+/* Windows 11 Quick Settings Slider Row */
+.qs-slider-row {
   display: flex;
   align-items: center;
-  gap: 2px;
-}
-
-.bat-body {
-  width: 46px;
-  height: 22px;
-  border-radius: 5px;
-  border: 1.5px solid rgba(255, 255, 255, 0.35);
-  padding: 2.5px;
-  display: flex;
-  align-items: stretch;
-}
-
-.bat-fill {
-  height: 100%;
-  border-radius: 2.5px;
-  background: var(--green);
-  transition: width 0.35s ease, background 0.25s ease;
-}
-
-.bat-cap {
-  width: 3px;
-  height: 10px;
-  border-radius: 0 2px 2px 0;
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.progress-track {
-  width: 100%;
-  height: 4px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.09);
-  overflow: hidden;
-}
-
-.progress-track.thin {
-  height: 3px;
-}
-
-/* Peripheral Battery Grid (Mouse & Keyboard) */
-.peripherals-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--radius-card);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-top-color: var(--tile-border-top);
 }
 
-.peripheral-card {
+.qs-card {
   padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-top-color: var(--tile-border-top);
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
-.peripheral-card.sleeping {
-  opacity: 0.72;
+.qs-row-tight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.periph-top {
+.qs-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.periph-id {
+.qs-card-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.qs-card-title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.qs-card-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.qs-card-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
 }
 
-.periph-icon {
-  width: 26px;
-  height: 26px;
+.qs-icon-btn {
+  width: 30px;
+  height: 30px;
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary);
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-}
-
-.periph-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.periph-name {
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.periph-state {
-  font-size: 10.5px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.periph-pct {
-  font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
-  font-size: 17px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  flex-shrink: 0;
-}
-
-.progress-fill {
-  height: 100%;
-  border-radius: 99px;
-  background: var(--green);
-  transition: width 0.35s ease, background 0.25s ease;
-}
-
-.hero-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.meta-text {
-  font-size: 11.5px;
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.ghost-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 11.5px;
   cursor: pointer;
+  flex-shrink: 0;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
-.ghost-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
+.qs-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
-/* Control Headers */
-.control-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.control-header.tight {
-  margin-bottom: -2px;
-}
-
-.control-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.icon-toggle, .icon-static {
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.icon-toggle {
-  cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-}
-
-.icon-toggle:hover {
-  background: rgba(255, 255, 255, 0.11);
-}
-
-.icon-toggle.muted {
-  background: rgba(255, 123, 137, 0.16);
-  border-color: rgba(255, 123, 137, 0.35);
+.qs-icon-btn.muted {
   color: var(--red);
+  background: rgba(255, 123, 137, 0.14);
 }
 
-.card-title {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.card-sub {
-  font-size: 11.5px;
-  color: var(--text-secondary);
-  line-height: 1.25;
-}
-
-.value-readout {
-  font-size: 13.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-  min-width: 40px;
-  text-align: right;
-}
-
-.value-readout.small {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-/* Windows 11 Fluent Slider */
-.fluent-slider {
+.qs-slider {
   -webkit-appearance: none;
   appearance: none;
+  flex: 1;
   width: 100%;
   height: 4px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.22);
   outline: none;
   cursor: pointer;
 }
 
-.fluent-slider::-webkit-slider-thumb {
+.qs-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--accent);
-  border: 3.5px solid #2b2d34;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  border: 4px solid #30323a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
   transition: transform 0.1s ease;
 }
 
-.fluent-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
+.qs-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
 }
 
-.fluent-slider:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.qs-val {
+  min-width: 36px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
-/* Mic VU Meter */
+.qs-val.small {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+/* Subtle unpin button on widget hover */
+.widget-unpin {
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.qs-widget:hover .widget-unpin {
+  opacity: 1;
+}
+
+.widget-unpin:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
 .vu-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-left: 4px;
 }
 
 .vu-label {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-tertiary);
 }
 
@@ -578,12 +569,87 @@ html, body {
 
 .vu-fill {
   height: 100%;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #6ccb5f 0%, #60cdff 75%, #ff7b89 100%);
-  transition: width 0.06s linear;
+  background: linear-gradient(90deg, #6ccb5f 0%, #fce100 75%, #ff7b89 100%);
+  transition: width 0.08s linear;
 }
 
-/* Windows 11 Toggle Switch */
+.sidetone-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidetone-body.dimmed {
+  opacity: 0.42;
+}
+
+.inline-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.mini-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.widgets-empty {
+  text-align: center;
+  padding: 18px 12px;
+  border-radius: var(--radius-card);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+/* Segmented Controls */
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.seg-btn,
+.mat-btn,
+.tray-dev-btn {
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.seg-btn:hover:not(:disabled),
+.mat-btn:hover,
+.tray-dev-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
+.seg-btn.active,
+.mat-btn.active,
+.tray-dev-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #09131d;
+  font-weight: 600;
+}
+
+.seg-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Fluent Toggle Switch */
 .fluent-switch {
   position: relative;
   display: inline-flex;
@@ -599,24 +665,24 @@ html, body {
 }
 
 .switch-track {
-  width: 40px;
-  height: 20px;
+  width: 36px;
+  height: 19px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   position: relative;
-  transition: background 0.16s ease, border-color 0.16s ease;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .switch-thumb {
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 2.5px;
+  left: 2.5px;
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.8);
-  transition: transform 0.16s ease, background 0.16s ease;
+  background: rgba(255, 255, 255, 0.88);
+  transition: transform 0.14s ease, background 0.14s ease;
 }
 
 .fluent-switch input:checked + .switch-track {
@@ -625,140 +691,168 @@ html, body {
 }
 
 .fluent-switch input:checked + .switch-track .switch-thumb {
-  transform: translateX(20px);
-  background: #10141c;
+  transform: translateX(17px);
+  background: #09131d;
 }
 
-.fluent-switch.compact .switch-track {
-  width: 34px;
-  height: 18px;
-}
-
-.fluent-switch.compact .switch-thumb {
-  top: 2.5px;
-  left: 2.5px;
-  width: 11px;
-  height: 11px;
-}
-
-.fluent-switch.compact input:checked + .switch-track .switch-thumb {
-  transform: translateX(16px);
-}
-
-/* Sidetone Controls */
-.sidetone-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 2px;
-  transition: opacity 0.15s ease;
-}
-
-.sidetone-body.dimmed {
-  opacity: 0.45;
-}
-
-.slider-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.mini-label {
-  font-size: 11.5px;
-  color: var(--text-secondary);
-}
-
-.inline-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 2px;
-}
-
-/* Hardware EQ Segmented Buttons */
-.segmented {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.seg-btn {
-  height: 32px;
-  border-radius: var(--radius-ctrl);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.seg-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.09);
-  color: var(--text-primary);
-}
-
-.seg-btn.active {
-  background: var(--accent-dim);
-  border-color: rgba(96, 205, 255, 0.48);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.seg-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* Footer Settings Bar */
+/* Footer Bar (Windows 11 Quick Settings Style) */
 .footer-bar {
-  height: 44px;
+  height: 46px;
   padding: 0 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(20, 21, 26, 0.38);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(20, 21, 25, 0.54);
   flex-shrink: 0;
 }
 
-.material-group {
+.footer-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.footer-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.footer-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: var(--text-primary);
+}
+
+.version-label {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.footer-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.footer-icon-btn:hover,
+.footer-icon-btn.active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
+/* Customize Drawer */
+.settings-drawer {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 54px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(28, 29, 34, 0.96);
+  backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 30;
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.drawer-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drawer-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+
+.drawer-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.drawer-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.order-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 12px;
+}
+
+.order-btns {
   display: flex;
   gap: 4px;
 }
 
-.mat-btn {
-  padding: 4px 8px;
-  border-radius: 5px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 11.5px;
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-.mat-btn:hover {
-  background: rgba(255, 255, 255, 0.07);
+.order-btn {
+  width: 24px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary);
-}
-
-.mat-btn.active {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
-.autostart-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-  color: var(--text-secondary);
   cursor: pointer;
+  font-size: 11px;
+}
+
+.order-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.order-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }

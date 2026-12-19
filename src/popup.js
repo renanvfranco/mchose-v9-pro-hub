@@ -1,13 +1,16 @@
+const POP_META = {
+  headset: { name: 'MCHOSE', img: '../assets/device-mchose-v9-pro.jpg' },
+  mouse: { name: 'Lamzu', img: '../assets/device-lamzu-atlantis.jpg' },
+  keyboard: { name: 'TH80 Pro', img: '../assets/device-th80-pro.jpg' }
+};
+
 const els = {
-  batPct: document.getElementById('popBatPct'),
-  batState: document.getElementById('popBatState'),
-  batBar: document.getElementById('popBatBar'),
-  mouseChip: document.getElementById('popMouseChip'),
-  mousePct: document.getElementById('popMousePct'),
-  mouseBar: document.getElementById('popMouseBar'),
-  kbChip: document.getElementById('popKbChip'),
-  kbPct: document.getElementById('popKbPct'),
-  kbBar: document.getElementById('popKbBar'),
+  deviceGrid: document.getElementById('popDeviceGrid'),
+  wVolume: document.getElementById('popWidgetVolume'),
+  wMic: document.getElementById('popWidgetMic'),
+  wSidetone: document.getElementById('popWidgetSidetone'),
+  wEq: document.getElementById('popWidgetEq'),
+
   openMain: document.getElementById('popOpenMain'),
   quit: document.getElementById('popQuit'),
 
@@ -27,71 +30,87 @@ const els = {
 };
 
 let state = {};
-let cfg = { sidetoneEnabled: false, sidetoneGain: 75 };
+let cfg = {
+  sidetoneEnabled: false,
+  sidetoneGain: 75,
+  deviceOrder: ['headset', 'mouse', 'keyboard'],
+  widgets: { volume: true, mic: true, sidetone: true, eq: true }
+};
 let dragSpk = false;
 let dragMic = false;
+const popTileEls = {};
 
 function fillSlider(slider, val, max = 100) {
   const pct = Math.max(0, Math.min(100, (val / max) * 100));
-  slider.style.background = `linear-gradient(90deg, #60cdff 0%, #60cdff ${pct}%, rgba(255,255,255,0.16) ${pct}%, rgba(255,255,255,0.16) 100%)`;
+  slider.style.background = `linear-gradient(90deg, #4cc2ff 0%, #4cc2ff ${pct}%, rgba(255,255,255,0.2) ${pct}%, rgba(255,255,255,0.2) 100%)`;
 }
 
-function batColor(bat, st) {
-  if (st === 3) return '#60cdff';
+function batColor(bat, charging) {
+  if (charging) return '#4cc2ff';
   if (bat <= 20) return '#ff7b89';
   if (bat <= 45) return '#fce100';
   return '#6ccb5f';
 }
 
-function stateLabel(st, connected) {
-  if (!connected) return 'Desconectado';
-  switch (st) {
-    case 3: return 'Carregando';
-    case 4: return 'Carga completa';
-    case 26: return 'Em espera';
-    default: return 'Em uso • 2.4 GHz';
-  }
+function applyPopOrder(order) {
+  const safe = Array.isArray(order) && order.length === 3 ? order : ['headset', 'mouse', 'keyboard'];
+  safe.forEach((id) => {
+    if (!POP_META[id]) return;
+    if (!popTileEls[id]) {
+      const tile = document.createElement('div');
+      tile.className = 'pop-tile';
+      tile.innerHTML = `
+        <img src="${POP_META[id].img}" alt="${POP_META[id].name}" />
+        <div class="pop-tile-pct">--%</div>
+        <div class="pop-tile-name">${POP_META[id].name}</div>
+        <div class="pop-tile-bar"><div class="pop-tile-bar-fill"></div></div>
+      `;
+      popTileEls[id] = tile;
+    }
+    els.deviceGrid.appendChild(popTileEls[id]);
+  });
 }
 
-function renderMiniChip(chipEl, pctEl, barEl, data) {
-  if (!chipEl || !pctEl || !barEl) return;
-  const p = data || {};
-  const connected = !!p.connected;
-  const sleeping = !!p.sleeping;
-  chipEl.classList.toggle('sleeping', !connected || sleeping);
-  if (connected) {
-    const bat = Math.max(0, Math.min(100, p.battery || 0));
-    pctEl.textContent = p.charging ? `${bat}%⚡` : `${bat}%`;
-    barEl.style.width = `${bat}%`;
-    barEl.style.background = batColor(bat, p.charging ? 3 : 2);
-    chipEl.title = p.charging ? 'Carregando' : (sleeping ? 'Em espera' : '2.4 GHz');
-  } else {
-    pctEl.textContent = '--%';
-    barEl.style.width = '0%';
-    chipEl.title = p.present ? 'Em espera' : 'Offline';
+function getSnap(id, s) {
+  if (id === 'headset') {
+    const online = !!s.connected && s.batteryState !== 26;
+    return {
+      connected: !!s.connected,
+      sleeping: !!s.connected && s.batteryState === 26,
+      charging: s.batteryState === 3,
+      battery: online ? Math.max(0, Math.min(100, s.battery || 0)) : 0
+    };
   }
+  const p = (id === 'mouse' ? s.mouse : s.keyboard) || {};
+  return {
+    connected: !!p.connected,
+    sleeping: !!p.sleeping || (!!p.present && !p.connected),
+    charging: !!p.charging,
+    battery: p.connected ? Math.max(0, Math.min(100, p.battery || 0)) : 0
+  };
 }
 
 function renderStatus(s) {
   state = { ...state, ...s };
-  const online = !!s.connected && s.batteryState !== 26;
+  ['headset', 'mouse', 'keyboard'].forEach((id) => {
+    const tile = popTileEls[id];
+    if (!tile) return;
+    const snap = getSnap(id, state);
+    tile.classList.toggle('charging', snap.charging);
+    tile.classList.toggle('sleeping', !snap.connected || snap.sleeping);
+    const pctEl = tile.querySelector('.pop-tile-pct');
+    const barEl = tile.querySelector('.pop-tile-bar-fill');
+    if (snap.connected) {
+      pctEl.textContent = snap.charging ? `${snap.battery}%⚡` : `${snap.battery}%`;
+      barEl.style.width = `${snap.battery}%`;
+      barEl.style.background = batColor(snap.battery, snap.charging);
+    } else {
+      pctEl.textContent = '--%';
+      barEl.style.width = '0%';
+    }
+  });
 
-  if (online) {
-    const bat = Math.max(0, Math.min(100, s.battery || 0));
-    const col = batColor(bat, s.batteryState);
-    els.batPct.textContent = `${bat}%`;
-    els.batState.textContent = stateLabel(s.batteryState, true);
-    els.batBar.style.width = `${bat}%`;
-    els.batBar.style.background = col;
-  } else {
-    els.batPct.textContent = '--%';
-    els.batState.textContent = stateLabel(s.batteryState, s.connected);
-    els.batBar.style.width = '0%';
-  }
-
-  renderMiniChip(els.mouseChip, els.mousePct, els.mouseBar, s.mouse);
-  renderMiniChip(els.kbChip, els.kbPct, els.kbBar, s.keyboard);
-
+  const hsOnline = !!s.connected && s.batteryState !== 26;
   if (!dragSpk && typeof s.speakerVolume === 'number') {
     els.spkSlider.value = s.speakerVolume;
     fillSlider(els.spkSlider, s.speakerVolume, 100);
@@ -108,13 +127,25 @@ function renderStatus(s) {
 
   els.eqPills.forEach((btn) => {
     const mode = Number(btn.dataset.eq);
-    btn.classList.toggle('active', online && s.eqMode === mode);
-    btn.disabled = !online;
+    btn.classList.toggle('active', hsOnline && s.eqMode === mode);
+    btn.disabled = !hsOnline;
   });
 }
 
 function renderSettings(c) {
-  cfg = { ...cfg, ...c };
+  cfg = {
+    ...cfg,
+    ...c,
+    deviceOrder: Array.isArray(c.deviceOrder) ? c.deviceOrder : cfg.deviceOrder,
+    widgets: { ...cfg.widgets, ...(c.widgets || {}) }
+  };
+
+  applyPopOrder(cfg.deviceOrder);
+  els.wVolume.classList.toggle('hidden', cfg.widgets.volume === false);
+  els.wMic.classList.toggle('hidden', cfg.widgets.mic === false);
+  els.wSidetone.classList.toggle('hidden', cfg.widgets.sidetone === false);
+  els.wEq.classList.toggle('hidden', cfg.widgets.eq === false);
+
   els.stToggle.checked = !!cfg.sidetoneEnabled;
   els.stSlider.value = cfg.sidetoneGain;
   els.stVal.textContent = `${cfg.sidetoneGain}%`;

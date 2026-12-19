@@ -8,70 +8,13 @@
 </head>
 <body>
   <div class="flyout">
-    <!-- Top Battery & Quick Actions Row -->
-    <header class="flyout-header">
-      <div class="bat-block">
-        <span id="popBatPct" class="bat-pct">--%</span>
-        <div class="bat-meta">
-          <span class="bat-name">MCHOSE V9 Pro</span>
-          <span id="popBatState" class="bat-state">Verificando...</span>
-        </div>
-      </div>
+    <!-- Equal 3-column Quick Settings Device Tiles -->
+    <div id="popDeviceGrid" class="pop-device-grid"></div>
 
-      <div class="header-btns">
-        <button id="popOpenMain" class="mini-icon-btn" title="Abrir painel completo" aria-label="Abrir painel completo">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M15 3h6v6"/>
-            <path d="M10 14 21 3"/>
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-          </svg>
-        </button>
-        <button id="popQuit" class="mini-icon-btn danger" title="Sair do aplicativo" aria-label="Sair">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
-            <line x1="12" y1="2" x2="12" y2="12"/>
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <div class="bat-strip">
-      <div id="popBatBar" class="bat-strip-fill" style="width: 0%"></div>
-    </div>
-
-    <!-- Compact Mouse & Keyboard Battery Chips -->
-    <div class="mini-periphs">
-      <div id="popMouseChip" class="mini-chip">
-        <div class="mini-chip-top">
-          <span class="mini-chip-name">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="6" y="3" width="12" height="18" rx="6"/>
-              <line x1="12" y1="7" x2="12" y2="11"/>
-            </svg>
-            Lamzu
-          </span>
-          <span id="popMousePct" class="mini-chip-pct">--%</span>
-        </div>
-        <div class="mini-chip-bar"><div id="popMouseBar" class="mini-chip-fill" style="width: 0%"></div></div>
-      </div>
-
-      <div id="popKbChip" class="mini-chip">
-        <div class="mini-chip-top">
-          <span class="mini-chip-name">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="6" width="20" height="12" rx="2"/>
-              <line x1="8" y1="14" x2="16" y2="14"/>
-            </svg>
-            TH80 Pro
-          </span>
-          <span id="popKbPct" class="mini-chip-pct">--%</span>
-        </div>
-        <div class="mini-chip-bar"><div id="popKbBar" class="mini-chip-fill" style="width: 0%"></div></div>
-      </div>
-    </div>
+    <div class="divider"></div>
 
     <!-- Volume Row -->
-    <div class="ctrl-row">
+    <div id="popWidgetVolume" class="ctrl-row">
       <button id="popSpkMute" class="row-icon-btn" title="Silenciar fone" aria-label="Silenciar fone">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
@@ -83,7 +26,7 @@
     </div>
 
     <!-- Mic Row -->
-    <div class="ctrl-row">
+    <div id="popWidgetMic" class="ctrl-row">
       <button id="popMicMute" class="row-icon-btn" title="Silenciar microfone" aria-label="Silenciar microfone">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
@@ -95,10 +38,8 @@
       <span id="popMicVal" class="row-val">--%</span>
     </div>
 
-    <div class="divider"></div>
-
     <!-- Sidetone Row -->
-    <div class="sidetone-row">
+    <div id="popWidgetSidetone" class="sidetone-row">
       <div class="st-top">
         <span class="st-title">Sidetone</span>
         <div class="st-right">
@@ -113,11 +54,31 @@
     </div>
 
     <!-- Compact EQ Pills -->
-    <div class="eq-strip" role="group" aria-label="Equalizador">
+    <div id="popWidgetEq" class="eq-strip" role="group" aria-label="Equalizador">
       <button class="eq-pill" data-eq="0">Jogo 1</button>
       <button class="eq-pill" data-eq="1">Jogo 2</button>
       <button class="eq-pill" data-eq="2">Música</button>
     </div>
+
+    <!-- Footer Actions -->
+    <footer class="pop-footer">
+      <span class="pop-brand">RMZ-hub</span>
+      <div class="pop-footer-btns">
+        <button id="popOpenMain" class="mini-icon-btn" title="Abrir painel completo" aria-label="Abrir painel completo">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h6v6"/>
+            <path d="M10 14 21 3"/>
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+          </svg>
+        </button>
+        <button id="popQuit" class="mini-icon-btn danger" title="Sair do aplicativo" aria-label="Sair">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+            <line x1="12" y1="2" x2="12" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </footer>
   </div>
 
   <script src="popup.js"></script>
