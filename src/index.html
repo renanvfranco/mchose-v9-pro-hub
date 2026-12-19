@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MCHOSE V9 Pro Hub</title>
+  <title>Setup Hub — MCHOSE • Lamzu • Epomaker</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -19,7 +19,7 @@
           </svg>
         </div>
         <div class="titlebar-text">
-          <span class="app-title">MCHOSE V9 Pro</span>
+          <span class="app-title">Setup Hub</span>
           <span id="connPill" class="conn-pill offline">
             <span class="conn-dot"></span>
             <span id="connText">Verificando...</span>
@@ -47,7 +47,7 @@
       <section class="card hero-card">
         <div class="hero-top">
           <div>
-            <div class="card-kicker">Bateria do Headset</div>
+            <div class="card-kicker">MCHOSE V9 Pro • Headset</div>
             <div class="battery-row">
               <span id="batteryPercent" class="battery-value">--%</span>
               <span id="batteryStateTag" class="state-tag">Aguardando</span>
@@ -67,7 +67,7 @@
 
         <div class="hero-meta">
           <span id="fwInfo" class="meta-text">Dongle 2.4 GHz</span>
-          <button id="btnRefresh" class="ghost-btn" title="Atualizar status agora">
+          <button id="btnRefresh" class="ghost-btn" title="Atualizar todos os dispositivos agora">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/>
               <path d="M21 3v5h-5"/>
@@ -75,6 +75,55 @@
             <span>Atualizar</span>
           </button>
         </div>
+      </section>
+
+      <!-- Peripherals Battery Strip (Mouse + Keyboard) -->
+      <section class="peripherals-grid" aria-label="Outros periféricos sem fio">
+        <article id="mouseCard" class="card peripheral-card">
+          <div class="periph-top">
+            <div class="periph-id">
+              <div class="periph-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="6" y="3" width="12" height="18" rx="6"/>
+                  <line x1="12" y1="7" x2="12" y2="11"/>
+                </svg>
+              </div>
+              <div class="periph-meta">
+                <span class="periph-name">Lamzu Atlantis</span>
+                <span id="mouseState" class="periph-state">Buscando...</span>
+              </div>
+            </div>
+            <span id="mousePct" class="periph-pct">--%</span>
+          </div>
+          <div class="progress-track thin">
+            <div id="mouseBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </article>
+
+        <article id="kbCard" class="card peripheral-card">
+          <div class="periph-top">
+            <div class="periph-id">
+              <div class="periph-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2"/>
+                  <line x1="6" y1="10" x2="6.01" y2="10"/>
+                  <line x1="10" y1="10" x2="10.01" y2="10"/>
+                  <line x1="14" y1="10" x2="14.01" y2="10"/>
+                  <line x1="18" y1="10" x2="18.01" y2="10"/>
+                  <line x1="8" y1="14" x2="16" y2="14"/>
+                </svg>
+              </div>
+              <div class="periph-meta">
+                <span class="periph-name">Epomaker TH80 Pro</span>
+                <span id="kbState" class="periph-state">Buscando...</span>
+              </div>
+            </div>
+            <span id="kbPct" class="periph-pct">--%</span>
+          </div>
+          <div class="progress-track thin">
+            <div id="kbBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </article>
       </section>
 
       <!-- Speaker Volume Card -->

@@ -23,6 +23,8 @@ let bridge = null;
 let pollTimer = null;
 let isQuitting = false;
 let lowBatteryNotified = false;
+let mouseLowNotified = false;
+let keyboardLowNotified = false;
 let lastPopupHideAt = 0;
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -40,7 +42,24 @@ let deviceState = {
   micFound: false,
   micVolume: 80,
   micMuted: false,
-  micPeak: 0
+  micPeak: 0,
+  mouse: {
+    present: false,
+    connected: false,
+    sleeping: false,
+    battery: 0,
+    charging: false,
+    voltageMv: 0,
+    vidPid: ''
+  },
+  keyboard: {
+    present: false,
+    connected: false,
+    sleeping: false,
+    battery: 0,
+    charging: false,
+    vidPid: ''
+  }
 };
 
 function getSettingsPath() {
@@ -172,6 +191,13 @@ function broadcastStatus() {
   updateTray();
 }
 
+function formatPeripheralTooltip(p) {
+  if (!p || !p.present) return 'Offline';
+  if (!p.connected) return 'Em espera';
+  const suffix = p.charging ? ' (Carregando)' : (p.sleeping ? ' (Em espera)' : '');
+  return `${p.battery}%${suffix}`;
+}
+
 function updateTray() {
   if (!tray) return;
 
@@ -186,34 +212,70 @@ function updateTray() {
     ? `${deviceState.battery}% (${formatBatteryState(deviceState.batteryState, true)})`
     : formatBatteryState(deviceState.batteryState, deviceState.connected);
 
-  const stText = settings.sidetoneEnabled ? `Sidetone: ON (${settings.sidetoneGain}%)` : 'Sidetone: OFF';
-  tray.setToolTip(`MCHOSE V9 Pro\nBateria: ${batText}\nVolume: ${deviceState.speakerMuted ? 'Mudo' : deviceState.speakerVolume + '%'} • ${stText}\n(Botão direito: painel rápido | Clique: abrir app)`);
+  const mouseText = formatPeripheralTooltip(deviceState.mouse);
+  const kbText = formatPeripheralTooltip(deviceState.keyboard);
+  tray.setToolTip(`Setup Hub\nHeadset: ${batText}\nMouse: ${mouseText}\nTeclado: ${kbText}\n(Botão direito: painel rápido | Clique: abrir app)`);
 }
 
-async function pollDeviceStatus() {
-  if (!bridge) return deviceState;
-  const res = await bridge.send('status');
-  if (res && res.ok) {
-    deviceState = { ...deviceState, ...res };
+function checkLowBatteryNotifications() {
+  if (!settings.lowBatteryNotify || !Notification.isSupported()) return;
 
-    if (
-      settings.lowBatteryNotify &&
-      deviceState.connected &&
-      deviceState.batteryState === 2 &&
-      deviceState.battery > 0 &&
-      deviceState.battery <= 20
-    ) {
-      if (!lowBatteryNotified && Notification.isSupported()) {
-        lowBatteryNotified = true;
-        new Notification({
-          title: 'MCHOSE V9 Pro — Bateria Baixa',
-          body: `Seu headset está com ${deviceState.battery}% de bateria. Conecte o cabo USB-C para carregar.`
-        }).show();
-      }
-    } else if (deviceState.battery > 25 || deviceState.batteryState === 3) {
-      lowBatteryNotified = false;
+  if (
+    deviceState.connected &&
+    deviceState.batteryState === 2 &&
+    deviceState.battery > 0 &&
+    deviceState.battery <= 20
+  ) {
+    if (!lowBatteryNotified) {
+      lowBatteryNotified = true;
+      new Notification({
+        title: 'MCHOSE V9 Pro — Bateria Baixa',
+        body: `Seu headset está com ${deviceState.battery}% de bateria. Conecte o cabo USB-C para carregar.`
+      }).show();
     }
+  } else if (deviceState.battery > 25 || deviceState.batteryState === 3) {
+    lowBatteryNotified = false;
+  }
 
+  const m = deviceState.mouse;
+  if (m && m.connected && !m.sleeping && !m.charging && m.battery > 0 && m.battery <= 20) {
+    if (!mouseLowNotified) {
+      mouseLowNotified = true;
+      new Notification({
+        title: 'Lamzu Atlantis — Bateria Baixa',
+        body: `Seu mouse está com ${m.battery}% de bateria.`
+      }).show();
+    }
+  } else if (m && (m.battery > 25 || m.charging)) {
+    mouseLowNotified = false;
+  }
+
+  const k = deviceState.keyboard;
+  if (k && k.connected && !k.sleeping && !k.charging && k.battery > 0 && k.battery <= 20) {
+    if (!keyboardLowNotified) {
+      keyboardLowNotified = true;
+      new Notification({
+        title: 'Epomaker TH80 Pro — Bateria Baixa',
+        body: `Seu teclado está com ${k.battery}% de bateria.`
+      }).show();
+    }
+  } else if (k && (k.battery > 25 || k.charging)) {
+    keyboardLowNotified = false;
+  }
+}
+
+async function pollDeviceStatus(force = false) {
+  if (!bridge) return deviceState;
+  const res = await bridge.send('status', force ? { force: true } : {});
+  if (res && res.ok) {
+    deviceState = {
+      ...deviceState,
+      ...res,
+      mouse: res.mouse ? { ...deviceState.mouse, ...res.mouse } : deviceState.mouse,
+      keyboard: res.keyboard ? { ...deviceState.keyboard, ...res.keyboard } : deviceState.keyboard
+    };
+
+    checkLowBatteryNotifications();
     broadcastStatus();
   }
   return deviceState;
@@ -222,7 +284,7 @@ async function pollDeviceStatus() {
 function createMainWindow(startHidden) {
   mainWindow = new BrowserWindow({
     width: 520,
-    height: 676,
+    height: 750,
     center: true,
     resizable: false,
     maximizable: false,
@@ -268,7 +330,7 @@ function createMainWindow(startHidden) {
 function createPopupWindow() {
   popupWindow = new BrowserWindow({
     width: 300,
-    height: 262,
+    height: 316,
     resizable: false,
     maximizable: false,
     minimizable: false,
@@ -327,7 +389,8 @@ function createTray() {
 }
 
 function registerIpc() {
-  ipcMain.handle('device:status', async () => pollDeviceStatus());
+  ipcMain.handle('device:status', async (_e, force) => pollDeviceStatus(!!force));
+  ipcMain.handle('device:diag', async () => bridge.send('diag', {}, 5000));
 
   ipcMain.handle('device:meter', async () => {
     const res = await bridge.send('meter');

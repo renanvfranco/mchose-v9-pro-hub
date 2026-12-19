@@ -2,6 +2,12 @@ const els = {
   batPct: document.getElementById('popBatPct'),
   batState: document.getElementById('popBatState'),
   batBar: document.getElementById('popBatBar'),
+  mouseChip: document.getElementById('popMouseChip'),
+  mousePct: document.getElementById('popMousePct'),
+  mouseBar: document.getElementById('popMouseBar'),
+  kbChip: document.getElementById('popKbChip'),
+  kbPct: document.getElementById('popKbPct'),
+  kbBar: document.getElementById('popKbBar'),
   openMain: document.getElementById('popOpenMain'),
   quit: document.getElementById('popQuit'),
 
@@ -47,6 +53,25 @@ function stateLabel(st, connected) {
   }
 }
 
+function renderMiniChip(chipEl, pctEl, barEl, data) {
+  if (!chipEl || !pctEl || !barEl) return;
+  const p = data || {};
+  const connected = !!p.connected;
+  const sleeping = !!p.sleeping;
+  chipEl.classList.toggle('sleeping', !connected || sleeping);
+  if (connected) {
+    const bat = Math.max(0, Math.min(100, p.battery || 0));
+    pctEl.textContent = p.charging ? `${bat}%⚡` : `${bat}%`;
+    barEl.style.width = `${bat}%`;
+    barEl.style.background = batColor(bat, p.charging ? 3 : 2);
+    chipEl.title = p.charging ? 'Carregando' : (sleeping ? 'Em espera' : '2.4 GHz');
+  } else {
+    pctEl.textContent = '--%';
+    barEl.style.width = '0%';
+    chipEl.title = p.present ? 'Em espera' : 'Offline';
+  }
+}
+
 function renderStatus(s) {
   state = { ...state, ...s };
   const online = !!s.connected && s.batteryState !== 26;
@@ -63,6 +88,9 @@ function renderStatus(s) {
     els.batState.textContent = stateLabel(s.batteryState, s.connected);
     els.batBar.style.width = '0%';
   }
+
+  renderMiniChip(els.mouseChip, els.mousePct, els.mouseBar, s.mouse);
+  renderMiniChip(els.kbChip, els.kbPct, els.kbBar, s.keyboard);
 
   if (!dragSpk && typeof s.speakerVolume === 'number') {
     els.spkSlider.value = s.speakerVolume;

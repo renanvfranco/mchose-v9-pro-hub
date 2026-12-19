@@ -503,6 +503,560 @@ namespace MchoseBridge
         }
     }
 
+    class HidEntry
+    {
+        public string Path;
+        public string VidPid;
+        public ushort UsagePage;
+        public ushort Usage;
+        public ushort InputLen;
+        public ushort OutputLen;
+        public ushort FeatureLen;
+    }
+
+    static class HidScanner
+    {
+        public static string ExtractVidPid(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return "";
+            string lower = path.ToLowerInvariant();
+            int vIdx = lower.IndexOf("vid_", StringComparison.Ordinal);
+            int pIdx = lower.IndexOf("pid_", StringComparison.Ordinal);
+            if (vIdx < 0 || pIdx < 0 || vIdx + 8 > lower.Length || pIdx + 8 > lower.Length)
+                return "";
+            return (lower.Substring(vIdx + 4, 4) + ":" + lower.Substring(pIdx + 4, 4)).ToUpperInvariant();
+        }
+
+        public static List<HidEntry> FindByVidPids(string[] lowerMatches)
+        {
+            var list = new List<HidEntry>();
+            Guid hidGuid;
+            HidNative.HidD_GetHidGuid(out hidGuid);
+            IntPtr hDevInfo = HidNative.SetupDiGetClassDevs(ref hidGuid, null, IntPtr.Zero, HidNative.DIGCF_PRESENT | HidNative.DIGCF_DEVICEINTERFACE);
+            if (hDevInfo == new IntPtr(-1)) return list;
+
+            try
+            {
+                var did = new HidNative.SP_DEVICE_INTERFACE_DATA();
+                did.cbSize = (uint)Marshal.SizeOf(did);
+                uint idx = 0;
+                while (HidNative.SetupDiEnumDeviceInterfaces(hDevInfo, IntPtr.Zero, ref hidGuid, idx++, ref did))
+                {
+                    uint reqSize;
+                    HidNative.SetupDiGetDeviceInterfaceDetail(hDevInfo, ref did, IntPtr.Zero, 0, out reqSize, IntPtr.Zero);
+                    if (reqSize == 0) continue;
+
+                    IntPtr detailBuf = Marshal.AllocHGlobal((int)reqSize);
+                    try
+                    {
+                        Marshal.WriteInt32(detailBuf, IntPtr.Size == 8 ? 8 : 6);
+                        if (!HidNative.SetupDiGetDeviceInterfaceDetail(hDevInfo, ref did, detailBuf, reqSize, out reqSize, IntPtr.Zero))
+                            continue;
+
+                        string path = Marshal.PtrToStringUni(new IntPtr(detailBuf.ToInt64() + 4));
+                        if (string.IsNullOrEmpty(path)) continue;
+                        string lower = path.ToLowerInvariant();
+
+                        bool matched = false;
+                        for (int m = 0; m < lowerMatches.Length; m++)
+                        {
+                            if (lower.IndexOf(lowerMatches[m], StringComparison.Ordinal) >= 0)
+                            {
+                                matched = true;
+                                break;
+                            }
+                        }
+                        if (!matched) continue;
+
+                        IntPtr h = HidNative.CreateFile(path, 0, HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE, IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
+                        if (h == new IntPtr(-1)) continue;
+                        try
+                        {
+                            IntPtr pp;
+                            if (HidNative.HidD_GetPreparsedData(h, out pp))
+                            {
+                                try
+                                {
+                                    HidNative.HIDP_CAPS caps;
+                                    HidNative.HidP_GetCaps(pp, out caps);
+                                    var entry = new HidEntry();
+                                    entry.Path = path;
+                                    entry.VidPid = ExtractVidPid(path);
+                                    entry.UsagePage = caps.UsagePage;
+                                    entry.Usage = caps.Usage;
+                                    entry.InputLen = caps.InputReportByteLength;
+                                    entry.OutputLen = caps.OutputReportByteLength;
+                                    entry.FeatureLen = caps.FeatureReportByteLength;
+                                    list.Add(entry);
+                                }
+                                finally
+                                {
+                                    HidNative.HidD_FreePreparsedData(pp);
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            HidNative.CloseHandle(h);
+                        }
+                    }
+                    finally
+                    {
+                        Marshal.FreeHGlobal(detailBuf);
+                    }
+                }
+            }
+            finally
+            {
+                HidNative.SetupDiDestroyDeviceInfoList(hDevInfo);
+            }
+            return list;
+        }
+
+        public static string ToHex(byte[] buf, int count)
+        {
+            if (buf == null || count <= 0) return "";
+            int n = Math.Min(buf.Length, count);
+            var sb = new StringBuilder(n * 3);
+            for (int i = 0; i < n; i++)
+            {
+                if (i > 0) sb.Append(' ');
+                sb.Append(buf[i].ToString("X2", CultureInfo.InvariantCulture));
+            }
+            return sb.ToString();
+        }
+    }
+
+    class PeripheralStatus
+    {
+        public bool Present;
+        public bool Connected;
+        public bool Sleeping;
+        public int Battery;
+        public bool Charging;
+        public int VoltageMv;
+        public string VidPid = "";
+        public string RawHex = "";
+    }
+
+    // Lamzu Atlantis OG (25A7:FA7C 2.4GHz / 25A7:FA7B wired) + CompX 3554:F5xx family
+    class LamzuBatteryReader
+    {
+        private static readonly string[] MatchIds = new string[]
+        {
+            "vid_25a7&pid_fa7c",
+            "vid_25a7&pid_fa7b",
+            "vid_3554&pid_f50d",
+            "vid_3554&pid_f50f",
+            "vid_3554&pid_f510"
+        };
+
+        private bool _hasCache;
+        private int _lastBattery;
+        private bool _lastCharging;
+        private int _lastVoltageMv;
+        private string _lastVidPid = "";
+
+        private static byte[] BuildBatteryQuery()
+        {
+            byte[] req = new byte[17];
+            req[0] = 0x08;
+            req[1] = 0x04;
+            int sum = 0;
+            for (int i = 0; i < 16; i++) sum += req[i];
+            req[16] = (byte)((0x55 - sum) & 0xFF);
+            return req;
+        }
+
+        private static bool TryParseBattery(byte[] resp, int len, out int pct, out bool charging, out int mv)
+        {
+            pct = 0;
+            charging = false;
+            mv = 0;
+            if (resp == null || len < 17) return false;
+
+            int offset = 0;
+            // Some Windows stacks return report ID 0x08 or 0x09 at index 0
+            if ((resp[0] == 0x08 || resp[0] == 0x09) && resp[1] == 0x04)
+            {
+                offset = 0;
+            }
+            else if (len >= 18 && (resp[1] == 0x08 || resp[1] == 0x09) && resp[2] == 0x04)
+            {
+                offset = 1;
+            }
+            else
+            {
+                return false;
+            }
+
+            int sum = 0;
+            for (int i = 0; i < 17; i++) sum = (sum + resp[offset + i]) & 0xFF;
+            if (sum != 0x55) return false;
+
+            int level = resp[offset + 6];
+            if (level < 0 || level > 100) return false;
+
+            pct = level;
+            charging = (resp[offset + 7] == 1);
+            mv = (resp[offset + 8] << 8) | resp[offset + 9];
+            return true;
+        }
+
+        private static byte[] ReadInputOverlapped(IntPtr h, int readLen, int timeoutMs, out int bytesRead)
+        {
+            bytesRead = 0;
+            IntPtr evRead = HidNative.CreateEvent(IntPtr.Zero, true, false, null);
+            try
+            {
+                DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+                while (DateTime.UtcNow < deadline)
+                {
+                    int rem = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;
+                    if (rem <= 0) break;
+
+                    byte[] resp = new byte[readLen];
+                    var ovR = new HidNative.OVERLAPPED { hEvent = evRead };
+                    uint read;
+                    bool rOk = HidNative.ReadFile(h, resp, (uint)readLen, out read, ref ovR);
+                    if (!rOk)
+                    {
+                        if (Marshal.GetLastWin32Error() != HidNative.ERROR_IO_PENDING)
+                            return null;
+                        if (HidNative.WaitForSingleObject(evRead, (uint)rem) != HidNative.WAIT_OBJECT_0)
+                        {
+                            HidNative.CancelIo(h);
+                            return null;
+                        }
+                        if (!HidNative.GetOverlappedResult(h, ref ovR, out read, false))
+                            return null;
+                    }
+
+                    if (read >= 17 && (resp[0] == 0x08 || resp[0] == 0x09) && resp[1] == 0x04)
+                    {
+                        bytesRead = (int)read;
+                        return resp;
+                    }
+                }
+                return null;
+            }
+            finally
+            {
+                if (evRead != IntPtr.Zero) HidNative.CloseHandle(evRead);
+            }
+        }
+
+        private static bool QueryEntry(HidEntry entry, out int pct, out bool charging, out int mv, out string rawHex)
+        {
+            pct = 0;
+            charging = false;
+            mv = 0;
+            rawHex = "";
+
+            IntPtr h = HidNative.CreateFile(
+                entry.Path,
+                HidNative.GENERIC_READ | HidNative.GENERIC_WRITE,
+                HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
+                IntPtr.Zero,
+                HidNative.OPEN_EXISTING,
+                HidNative.FILE_FLAG_OVERLAPPED,
+                IntPtr.Zero);
+
+            if (h == new IntPtr(-1)) return false;
+
+            try
+            {
+                byte[] query = BuildBatteryQuery();
+
+                // Method 1: Output report WriteFile + Input report ReadFile
+                if (entry.OutputLen >= 17 && entry.InputLen >= 17)
+                {
+                    byte[] outBuf = new byte[entry.OutputLen];
+                    Array.Copy(query, outBuf, 17);
+                    IntPtr evWrite = HidNative.CreateEvent(IntPtr.Zero, true, false, null);
+                    try
+                    {
+                        var ovW = new HidNative.OVERLAPPED { hEvent = evWrite };
+                        uint written;
+                        bool wOk = HidNative.WriteFile(h, outBuf, (uint)outBuf.Length, out written, ref ovW);
+                        if (!wOk && Marshal.GetLastWin32Error() == HidNative.ERROR_IO_PENDING)
+                        {
+                            if (HidNative.WaitForSingleObject(evWrite, 250) == HidNative.WAIT_OBJECT_0)
+                                HidNative.GetOverlappedResult(h, ref ovW, out written, false);
+                            else
+                                HidNative.CancelIo(h);
+                        }
+                    }
+                    finally
+                    {
+                        if (evWrite != IntPtr.Zero) HidNative.CloseHandle(evWrite);
+                    }
+
+                    int readLen;
+                    byte[] resp = ReadInputOverlapped(h, entry.InputLen, 260, out readLen);
+                    if (resp != null)
+                    {
+                        rawHex = HidScanner.ToHex(resp, Math.Min(readLen, 17));
+                        if (TryParseBattery(resp, readLen, out pct, out charging, out mv))
+                            return true;
+                    }
+                }
+
+                // Method 2: Split Feature 0x08 -> Input 0x09 or Feature 0x08 readback (used by 25A7:FA7C)
+                if (entry.FeatureLen >= 17)
+                {
+                    byte[] featBuf = new byte[entry.FeatureLen];
+                    Array.Copy(query, featBuf, 17);
+                    if (HidNative.HidD_SetFeature(h, featBuf, (uint)featBuf.Length))
+                    {
+                        if (entry.InputLen >= 17)
+                        {
+                            int readLen;
+                            byte[] resp = ReadInputOverlapped(h, entry.InputLen, 260, out readLen);
+                            if (resp != null)
+                            {
+                                rawHex = HidScanner.ToHex(resp, Math.Min(readLen, 17));
+                                if (TryParseBattery(resp, readLen, out pct, out charging, out mv))
+                                    return true;
+                            }
+                        }
+
+                        Thread.Sleep(35);
+                        byte[] getBuf = new byte[entry.FeatureLen];
+                        getBuf[0] = 0x08;
+                        if (HidNative.HidD_GetFeature(h, getBuf, (uint)getBuf.Length))
+                        {
+                            rawHex = HidScanner.ToHex(getBuf, Math.Min(getBuf.Length, 17));
+                            if (TryParseBattery(getBuf, getBuf.Length, out pct, out charging, out mv))
+                                return true;
+                        }
+                    }
+                }
+            }
+            catch { }
+            finally
+            {
+                HidNative.CloseHandle(h);
+            }
+            return false;
+        }
+
+        public PeripheralStatus Read()
+        {
+            var st = new PeripheralStatus();
+            var entries = HidScanner.FindByVidPids(MatchIds);
+            if (entries.Count == 0)
+            {
+                _hasCache = false;
+                return st;
+            }
+
+            st.Present = true;
+            st.VidPid = entries[0].VidPid;
+
+            // Prioritize vendor control collection 0xFF02:0x0002, then any vendor collection with 17+ byte reports
+            var candidates = new List<HidEntry>();
+            foreach (var e in entries)
+            {
+                if (e.UsagePage == 0xFF02 && e.Usage == 0x0002 && (e.OutputLen >= 17 || e.FeatureLen >= 17))
+                    candidates.Add(e);
+            }
+            foreach (var e in entries)
+            {
+                if (candidates.Contains(e)) continue;
+                if (e.UsagePage >= 0xFF00 && (e.OutputLen >= 17 || e.FeatureLen >= 17))
+                    candidates.Add(e);
+            }
+
+            foreach (var c in candidates)
+            {
+                int pct, mv;
+                bool chg;
+                string raw;
+                if (QueryEntry(c, out pct, out chg, out mv, out raw))
+                {
+                    st.Connected = true;
+                    st.Sleeping = false;
+                    st.Battery = pct;
+                    st.Charging = chg || c.VidPid.EndsWith(":FA7B") || c.VidPid.EndsWith(":F50F");
+                    st.VoltageMv = mv;
+                    st.VidPid = c.VidPid;
+                    st.RawHex = raw;
+
+                    _hasCache = true;
+                    _lastBattery = st.Battery;
+                    _lastCharging = st.Charging;
+                    _lastVoltageMv = st.VoltageMv;
+                    _lastVidPid = st.VidPid;
+                    return st;
+                }
+                if (string.IsNullOrEmpty(st.RawHex) && !string.IsNullOrEmpty(raw))
+                {
+                    st.RawHex = raw;
+                }
+            }
+
+            // Mouse receiver present, but mouse did not answer (asleep)
+            if (_hasCache)
+            {
+                st.Connected = true;
+                st.Sleeping = true;
+                st.Battery = _lastBattery;
+                st.Charging = false;
+                st.VoltageMv = _lastVoltageMv;
+                st.VidPid = _lastVidPid;
+            }
+            return st;
+        }
+    }
+
+    // Epomaker TH80 Pro (ROYUAN 3151:4011 2.4GHz receiver, 64-byte feature report 0xF7)
+    class EpomakerBatteryReader
+    {
+        private static readonly string[] MatchIds = new string[]
+        {
+            "vid_3151&pid_4011",
+            "vid_3151&pid_4010"
+        };
+
+        private bool _hasCache;
+        private int _lastBattery;
+        private string _lastVidPid = "";
+
+        private static bool QueryStatusF7(HidEntry entry, out bool kbOnline, out int kbBat, out int devType, out string rawHex)
+        {
+            kbOnline = false;
+            kbBat = 0;
+            devType = 0;
+            rawHex = "";
+
+            if (entry.FeatureLen < 64) return false;
+
+            IntPtr h = HidNative.CreateFile(
+                entry.Path,
+                HidNative.GENERIC_READ | HidNative.GENERIC_WRITE,
+                HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
+                IntPtr.Zero,
+                HidNative.OPEN_EXISTING,
+                0,
+                IntPtr.Zero);
+
+            if (h == new IntPtr(-1)) return false;
+
+            try
+            {
+                int bufLen = entry.FeatureLen;
+                int off = (bufLen >= 65) ? 1 : 0;
+
+                byte[] req = new byte[bufLen];
+                req[0] = 0x00;
+                req[off] = 0xF7;
+
+                if (!HidNative.HidD_SetFeature(h, req, (uint)bufLen))
+                    return false;
+
+                Thread.Sleep(30);
+
+                byte[] resp = new byte[bufLen];
+                resp[0] = 0x00;
+                if (!HidNative.HidD_GetFeature(h, resp, (uint)bufLen))
+                    return false;
+
+                rawHex = HidScanner.ToHex(resp, Math.Min(bufLen, 12));
+
+                // ROYUAN 0xF7 response layout (relative to payload start `off`):
+                // [0] = ack/ready, [1] = keyboard battery %, [2] = mouse battery %,
+                // [3] = keyboard online when 0, [4] = mouse online when 0,
+                // [5] = relay ready when 1, [6] = type (1=kb, 2=mouse, 3=both)
+                int rawKbBat = resp[off + 1];
+                int rawKbOffline = resp[off + 3];
+                devType = resp[off + 6];
+
+                if (rawKbOffline == 0 && rawKbBat > 0 && rawKbBat <= 100)
+                {
+                    kbOnline = true;
+                    kbBat = rawKbBat;
+                    return true;
+                }
+
+                // Some firmware echoes 0 when offline / asleep
+                if (rawKbBat >= 0 && rawKbBat <= 100)
+                {
+                    kbOnline = false;
+                    kbBat = rawKbBat;
+                    return true;
+                }
+            }
+            catch { }
+            finally
+            {
+                HidNative.CloseHandle(h);
+            }
+            return false;
+        }
+
+        public PeripheralStatus Read()
+        {
+            var st = new PeripheralStatus();
+            var entries = HidScanner.FindByVidPids(MatchIds);
+            if (entries.Count == 0)
+            {
+                _hasCache = false;
+                return st;
+            }
+
+            st.Present = true;
+            st.VidPid = entries[0].VidPid;
+
+            // Collect vendor feature collections (>= 64 bytes). User may have multiple 3151:4011 dongles.
+            var candidates = new List<HidEntry>();
+            foreach (var e in entries)
+            {
+                if (e.UsagePage >= 0xFF00 && e.FeatureLen >= 64)
+                    candidates.Add(e);
+            }
+
+            foreach (var c in candidates)
+            {
+                bool kbOnline;
+                int kbBat, devType;
+                string raw;
+                if (QueryStatusF7(c, out kbOnline, out kbBat, out devType, out raw))
+                {
+                    if (string.IsNullOrEmpty(st.RawHex) && !string.IsNullOrEmpty(raw))
+                        st.RawHex = raw;
+
+                    // Pick the receiver reporting an online keyboard with a valid battery percentage
+                    if (kbOnline && kbBat > 0 && kbBat <= 100)
+                    {
+                        st.Connected = true;
+                        st.Sleeping = false;
+                        st.Battery = kbBat;
+                        st.Charging = c.VidPid.EndsWith(":4010");
+                        st.VidPid = c.VidPid;
+                        st.RawHex = raw;
+
+                        _hasCache = true;
+                        _lastBattery = kbBat;
+                        _lastVidPid = c.VidPid;
+                        return st;
+                    }
+                }
+            }
+
+            if (_hasCache)
+            {
+                st.Connected = true;
+                st.Sleeping = true;
+                st.Battery = _lastBattery;
+                st.Charging = false;
+                st.VidPid = _lastVidPid;
+            }
+            return st;
+        }
+    }
+
+
     class AudioController
     {
         private static readonly PROPERTYKEY PKEY_Device_FriendlyName = new PROPERTYKEY
@@ -683,6 +1237,61 @@ namespace MchoseBridge
             return s.Replace("\\", "\\\\").Replace("\"", "\\\"");
         }
 
+        private static string FormatPeripheralJson(PeripheralStatus st)
+        {
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "{{\"present\":{0},\"connected\":{1},\"sleeping\":{2},\"battery\":{3},\"charging\":{4},\"voltageMv\":{5},\"vidPid\":\"{6}\"}}",
+                st.Present ? "true" : "false",
+                st.Connected ? "true" : "false",
+                st.Sleeping ? "true" : "false",
+                st.Battery,
+                st.Charging ? "true" : "false",
+                st.VoltageMv,
+                Esc(st.VidPid));
+        }
+
+        private static string BuildDiagJson(LamzuBatteryReader lamzu, EpomakerBatteryReader epomaker)
+        {
+            var ids = new string[]
+            {
+                "vid_291d&pid_385d",
+                "vid_25a7&pid_fa7c",
+                "vid_25a7&pid_fa7b",
+                "vid_3554&pid_f50d",
+                "vid_3554&pid_f50f",
+                "vid_3554&pid_f510",
+                "vid_3151&pid_4011",
+                "vid_3151&pid_4010"
+            };
+            var entries = HidScanner.FindByVidPids(ids);
+            var sb = new StringBuilder();
+            sb.Append("[");
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var e = entries[i];
+                if (i > 0) sb.Append(",");
+                sb.Append(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{{\"vidPid\":\"{0}\",\"usagePage\":\"0x{1:X4}\",\"usage\":\"0x{2:X4}\",\"in\":{3},\"out\":{4},\"feat\":{5}}}",
+                    Esc(e.VidPid), e.UsagePage, e.Usage, e.InputLen, e.OutputLen, e.FeatureLen));
+            }
+            sb.Append("]");
+
+            var mouseSt = lamzu.Read();
+            var kbSt = epomaker.Read();
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "{{\"interfaces\":{0},\"mouseRaw\":\"{1}\",\"mouseBattery\":{2},\"mouseConnected\":{3},\"keyboardRaw\":\"{4}\",\"keyboardBattery\":{5},\"keyboardConnected\":{6}}}",
+                sb.ToString(),
+                Esc(mouseSt.RawHex),
+                mouseSt.Battery,
+                mouseSt.Connected ? "true" : "false",
+                Esc(kbSt.RawHex),
+                kbSt.Battery,
+                kbSt.Connected ? "true" : "false");
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -691,6 +1300,12 @@ namespace MchoseBridge
 
             var hid = new MchoseHid();
             hid.RefreshPaths();
+
+            var lamzu = new LamzuBatteryReader();
+            var epomaker = new EpomakerBatteryReader();
+            PeripheralStatus cachedMouse = new PeripheralStatus();
+            PeripheralStatus cachedKeyboard = new PeripheralStatus();
+            DateTime lastPeripheralPoll = DateTime.MinValue;
 
             int lastEq = 0;
             string cachedFwDongle = "";
@@ -710,6 +1325,7 @@ namespace MchoseBridge
                 {
                     if (cmd == "status")
                     {
+                        bool force = ExtractBool(line, "force", false);
                         hid.RefreshPaths();
                         int bat = 0, batState = 0, eq = lastEq;
                         bool batOk = false;
@@ -733,6 +1349,13 @@ namespace MchoseBridge
                             fwQueried = false;
                         }
 
+                        if (force || (DateTime.UtcNow - lastPeripheralPoll).TotalSeconds >= 10.0)
+                        {
+                            cachedMouse = lamzu.Read();
+                            cachedKeyboard = epomaker.Read();
+                            lastPeripheralPoll = DateTime.UtcNow;
+                        }
+
                         bool spkFound, spkMuted, micFound, micMuted;
                         int spkVol, micVol;
                         float micPeak;
@@ -740,7 +1363,7 @@ namespace MchoseBridge
 
                         string json = string.Format(
                             CultureInfo.InvariantCulture,
-                            "{{\"id\":{0},\"ok\":true,\"donglePresent\":{1},\"connected\":{2},\"battery\":{3},\"batteryState\":{4},\"eqMode\":{5},\"fwDongle\":\"{6}\",\"fwHeadset\":\"{7}\",\"speakerFound\":{8},\"speakerVolume\":{9},\"speakerMuted\":{10},\"micFound\":{11},\"micVolume\":{12},\"micMuted\":{13},\"micPeak\":{14:0.000}}}",
+                            "{{\"id\":{0},\"ok\":true,\"donglePresent\":{1},\"connected\":{2},\"battery\":{3},\"batteryState\":{4},\"eqMode\":{5},\"fwDongle\":\"{6}\",\"fwHeadset\":\"{7}\",\"speakerFound\":{8},\"speakerVolume\":{9},\"speakerMuted\":{10},\"micFound\":{11},\"micVolume\":{12},\"micMuted\":{13},\"micPeak\":{14:0.000},\"mouse\":{15},\"keyboard\":{16}}}",
                             reqId,
                             hid.DonglePresent ? "true" : "false",
                             batOk ? "true" : "false",
@@ -755,8 +1378,15 @@ namespace MchoseBridge
                             micFound ? "true" : "false",
                             micVol,
                             micMuted ? "true" : "false",
-                            micPeak);
+                            micPeak,
+                            FormatPeripheralJson(cachedMouse),
+                            FormatPeripheralJson(cachedKeyboard));
                         Console.WriteLine(json);
+                    }
+                    else if (cmd == "diag")
+                    {
+                        string diag = BuildDiagJson(lamzu, epomaker);
+                        Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "{{\"id\":{0},\"ok\":true,\"diag\":{1}}}", reqId, diag));
                     }
                     else if (cmd == "meter")
                     {

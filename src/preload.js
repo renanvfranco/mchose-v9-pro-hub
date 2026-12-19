@@ -1,7 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('mchoseApi', {
-  getStatus: () => ipcRenderer.invoke('device:status'),
+  getStatus: (force = false) => ipcRenderer.invoke('device:status', force),
+  getDiag: () => ipcRenderer.invoke('device:diag'),
   getMeter: () => ipcRenderer.invoke('device:meter'),
   setEq: (mode) => ipcRenderer.invoke('device:setEq', mode),
   setSpeakerVolume: (value) => ipcRenderer.invoke('audio:setSpeakerVolume', value),

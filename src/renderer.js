@@ -10,6 +10,16 @@ const els = {
   fwInfo: document.getElementById('fwInfo'),
   btnRefresh: document.getElementById('btnRefresh'),
 
+  mouseCard: document.getElementById('mouseCard'),
+  mousePct: document.getElementById('mousePct'),
+  mouseState: document.getElementById('mouseState'),
+  mouseBar: document.getElementById('mouseBar'),
+
+  kbCard: document.getElementById('kbCard'),
+  kbPct: document.getElementById('kbPct'),
+  kbState: document.getElementById('kbState'),
+  kbBar: document.getElementById('kbBar'),
+
   btnSpeakerMute: document.getElementById('btnSpeakerMute'),
   speakerVal: document.getElementById('speakerVal'),
   speakerSlider: document.getElementById('speakerSlider'),
@@ -193,6 +203,38 @@ function formatStateLabel(state, connected) {
   }
 }
 
+function renderPeripheral(cardEl, pctEl, stateEl, barEl, data) {
+  if (!cardEl || !pctEl || !stateEl || !barEl) return;
+  const p = data || {};
+  const present = !!p.present;
+  const connected = !!p.connected;
+  const sleeping = !!p.sleeping;
+  const charging = !!p.charging;
+
+  cardEl.classList.toggle('sleeping', !connected || sleeping);
+
+  if (connected) {
+    const bat = Math.max(0, Math.min(100, p.battery || 0));
+    const col = getBatteryColor(bat, charging ? 3 : 2);
+    pctEl.textContent = `${bat}%`;
+    barEl.style.width = `${bat}%`;
+    barEl.style.background = col;
+    if (charging) {
+      stateEl.textContent = 'Carregando';
+    } else if (sleeping) {
+      stateEl.textContent = 'Em espera';
+    } else {
+      stateEl.textContent = p.voltageMv > 0 ? `2.4 GHz • ${(p.voltageMv / 1000).toFixed(2)}V` : '2.4 GHz';
+    }
+    cardEl.title = p.vidPid ? `VID:PID ${p.vidPid}` : '';
+  } else {
+    pctEl.textContent = '--%';
+    barEl.style.width = '0%';
+    stateEl.textContent = present ? 'Em espera' : 'Offline';
+    cardEl.title = p.vidPid ? `VID:PID ${p.vidPid}` : '';
+  }
+}
+
 function renderStatus(st) {
   currentState = { ...currentState, ...st };
 
@@ -231,6 +273,9 @@ function renderStatus(st) {
   if (st.fwDongle) fwParts.push(`Dongle ${st.fwDongle}`);
   if (st.fwHeadset) fwParts.push(`Fone ${st.fwHeadset}`);
   els.fwInfo.textContent = fwParts.length ? fwParts.join(' • ') : 'Receptor 2.4 GHz (VID 291D)';
+
+  renderPeripheral(els.mouseCard, els.mousePct, els.mouseState, els.mouseBar, st.mouse);
+  renderPeripheral(els.kbCard, els.kbPct, els.kbState, els.kbBar, st.keyboard);
 
   // Speaker
   if (!draggingSpeaker && typeof st.speakerVolume === 'number') {
@@ -286,7 +331,7 @@ els.btnHide.addEventListener('click', () => window.mchoseApi.minimizeToTray());
 els.btnClose.addEventListener('click', () => window.mchoseApi.minimizeToTray());
 
 els.btnRefresh.addEventListener('click', async () => {
-  const st = await window.mchoseApi.getStatus();
+  const st = await window.mchoseApi.getStatus(true);
   if (st) renderStatus(st);
 });
 
